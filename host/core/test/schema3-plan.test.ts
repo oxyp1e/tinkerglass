@@ -216,12 +216,12 @@ test("core and mod service declarations validate build.bins and emit service lin
       { path: "boot.rc", sha256: "b".repeat(64), size: rcBytes.length, mode: "0644" as const, label: "file" as const },
     ],
   };
-  const coreModem: BundleMod = {
+  const coreExample: BundleMod = {
     manifest: validateManifest({
-      schema: 2, id: "core.modem", name: "Modem", version: "1.0.0", summary: "modem",
+      schema: 2, id: "core.example", name: "Example", version: "1.0.0", summary: "example",
       platforms: ["za530"],
-      build: { bins: { tinkerglass_modem: { src: ["modem.c"] } } },
-      service: { run: "tinkerglass_modem" },
+      build: { bins: { tinkerglass_example: { src: ["example.c"] } } },
+      service: { run: "tinkerglass_example" },
     }),
     files: [],
   };
@@ -232,11 +232,11 @@ test("core and mod service declarations validate build.bins and emit service lin
     service: { run: "o4_svc" },
   });
   const b: Bundle = {
-    meta: { schema: 2, name: "tinkerglass", version: "0.4.0", sdk: "1.1.0", runtime, mods: [coreModem, svcMod] },
+    meta: { schema: 2, name: "tinkerglass", version: "0.4.0", sdk: "1.1.0", runtime, mods: [coreExample, svcMod] },
     files: new Map([["bin/tgd", tgdBytes], ["boot.rc", rcBytes]]),
     source: "local",
   };
   const plan = await makePlan(b, { mods: ["o4_svc"], bootStart: false }, "01.00.0400", "za530");
-  assert.match(plan.index, /^service core\.modem core\/bin\/tinkerglass_modem$/m);
+  assert.match(plan.index, /^service core\.example core\/bin\/tinkerglass_example$/m);
   assert.match(plan.index, /^service o4_svc mods\/o4_svc\/bin\/o4_svc$/m);
 });
