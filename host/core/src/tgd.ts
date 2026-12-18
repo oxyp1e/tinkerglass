@@ -21,6 +21,9 @@ export interface TgdStatus {
   disabled: boolean;
   attempts: number;
   attempts_max: number;
+  /** the safe-mode threshold N: at N..max-1 failed starts the next boot is a rescue session with
+   *  service.run mods off. Equals attempts_max on platforms with no safe band (binary behavior). */
+  attempts_safe: number;
   build: { current: string; installed: string | null };
   last_boot: string | null;
   last_crash: string | null;

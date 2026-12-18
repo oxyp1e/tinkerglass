@@ -168,6 +168,9 @@ static int cmd_status(void) {
     char err[200];
     int installed = tgd_load_current(&x, err, sizeof err) == 0;
     int headless = installed ? x.headless : 0;
+    /* the effective ladder thresholds of this install (session.c uses the same fallback): the
+     * per-platform index values, else the global binary default (safe band empty, safe == max) */
+    int eff_max = TG_LIMIT_BOOT_ATTEMPTS_MAX, eff_safe = TG_LIMIT_BOOT_ATTEMPTS_MAX;
     tgd_current_dir(cur, sizeof cur);
     printf(",\"installed\":%s", installed ? "true" : "false");
     printf(",\"headless\":%s", headless ? "true" : "false");
@@ -187,6 +190,8 @@ static int cmd_status(void) {
             printf("}");
         }
         printf("]");
+        eff_max = x.boot_attempts_max ? x.boot_attempts_max : TG_LIMIT_BOOT_ATTEMPTS_MAX;
+        eff_safe = x.boot_attempts_safe ? x.boot_attempts_safe : eff_max;
         idx_free(&x);
     } else if (cur[0]) {
         kv_str("index_error", err, &first);
@@ -219,7 +224,7 @@ static int cmd_status(void) {
     PJ(p, TG_PATH_STATE, TG_FILE_DISABLED);
     printf(",\"disabled\":%s", tgc_exists(p) ? "true" : "false");
     PJ(p, TG_PATH_STATE, TG_FILE_ATTEMPTS);
-    printf(",\"attempts\":%ld,\"attempts_max\":%d", tgc_read_long(p, 0), TG_LIMIT_BOOT_ATTEMPTS_MAX);
+    printf(",\"attempts\":%ld,\"attempts_max\":%d,\"attempts_safe\":%d", tgc_read_long(p, 0), eff_max, eff_safe);
     printf(",\"usb\":{\"enabled\":%s,\"active\":%s,\"restart\":%s}", usb_mode_enabled() ? "true" : "false",
            usb_mode_active() ? "true" : "false", usb_old_rc_loaded() ? "true" : "false");
 
