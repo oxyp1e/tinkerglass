@@ -46,7 +46,7 @@ int idx_load(idx_t *x, const char *path, char *err, int errlen) {
     if (!f) { snprintf(err, (size_t)errlen, "cannot open index"); idx_free(x); return -1; }
 
     char line[1024];
-    int lineno = 0, have_header = 0, have_session = 0, have_bypass = 0;
+    int lineno = 0, have_header = 0, have_session = 0, have_bypass = 0, have_boot_attempts = 0;
     while (fgets(line, sizeof line, f)) {
         lineno++;
         size_t len = strlen(line);
@@ -131,6 +131,14 @@ int idx_load(idx_t *x, const char *path, char *err, int errlen) {
             if (*end || code <= 0 || code > 0x2ff) FAIL("line %d: bad bypass_key", lineno);
             x->bypass_key = (int)code;
             have_bypass = 1;
+        } else if (!strcmp(t, "boot_attempts") && nt == 3) {
+            if (have_boot_attempts) FAIL("line %d: duplicate boot_attempts", lineno);
+            char *e1, *e2;
+            long safe = strtol(tok[1], &e1, 10), max = strtol(tok[2], &e2, 10);
+            if (*e1 || *e2 || safe <= 0 || max < safe) FAIL("line %d: bad boot_attempts", lineno);
+            x->boot_attempts_safe = (int)safe;
+            x->boot_attempts_max = (int)max;
+            have_boot_attempts = 1;
         } else {
             FAIL("line %d: unknown record '%s'", lineno, t);
         }

@@ -239,4 +239,5 @@ test("core and mod service declarations validate build.bins and emit service lin
   const plan = await makePlan(b, { mods: ["o4_svc"], bootStart: false }, "01.00.0400", "za530");
   assert.match(plan.index, /^service core\.example core\/bin\/tinkerglass_example$/m);
   assert.match(plan.index, /^service o4_svc mods\/o4_svc\/bin\/o4_svc$/m);
+  assert.match(plan.index, /^boot_attempts 3 5$/m); // za530 tiered thresholds N=3 / M=5
 });

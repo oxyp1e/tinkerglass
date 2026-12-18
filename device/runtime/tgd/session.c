@@ -634,15 +634,27 @@ int cmd_session(int boot, int detach) {
             return 0;
         }
 
+        /* Tiered ladder (per-platform via the index, else the global max = binary):
+         *   0 .. safe-1   full session (cores + service.run mods)
+         *   safe .. max-1  safe mode: rescue session up, service.run mods off
+         *   >= max         paused: remove the trigger, stock UI
+         * The read defaults to max, so an unreadable counter is paused (fail-closed). */
+        long att_max = x.boot_attempts_max ? x.boot_attempts_max : TG_LIMIT_BOOT_ATTEMPTS_MAX;
+        long att_safe = x.boot_attempts_safe ? x.boot_attempts_safe : att_max;
         statef(p, sizeof p, TG_FILE_ATTEMPTS);
-        long attempts = tgc_read_long(p, TG_LIMIT_BOOT_ATTEMPTS_MAX);   /* unreadable = paused */
-        if (attempts < 0 || attempts >= TG_LIMIT_BOOT_ATTEMPTS_MAX) {
+        long attempts = tgc_read_long(p, att_max);   /* unreadable = paused */
+        if (attempts < 0 || attempts >= att_max) {
             tgc_log('W', "tgd", "boot: %ld starts without a healthy UI, boot start paused", attempts);
             set_last_boot("paused: earlier starts never became healthy");
             boot_trigger_remove();
             idx_free(&x);
             close(lock);
             return 0;
+        }
+        if (attempts >= att_safe) {
+            x.safe_mode = 1;
+            tgc_log('W', "tgd", "boot: %ld unhealthy starts, safe mode (rescue up, service mods off)", attempts);
+            set_last_boot("safe mode: service mods off after repeated unhealthy starts");
         }
         boot_attempts = attempts;
         if (tgc_write_long_fixed(p, attempts + 1) < 0) {

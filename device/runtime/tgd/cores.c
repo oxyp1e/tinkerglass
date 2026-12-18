@@ -58,7 +58,10 @@ void cores_setup(tgd_cores *s, const char *version_dir, const idx_t *x) {
     /* the link reads the version's menu file (the apps it may start) */
     core_setup(&s->c[1], "link", NULL, TG_FILE_LINK, 0, 1, version_dir, x);
     s->n = 2;
-    for (int i = 0; i < x->nservices && s->n < TGD_CORES; i++) {
+    /* Safe mode (set at the boot gate after repeated unhealthy starts) brings up the core
+     * rescue session but leaves the service.run mods off, so a bad mod cannot keep crash-
+     * looping the unit while a host connects to fix it. */
+    for (int i = 0; !x->safe_mode && i < x->nservices && s->n < TGD_CORES; i++) {
         core_setup(&s->c[s->n], x->services[i].id, x->services[i].id, x->services[i].path,
                    0, 0, version_dir, x);
         s->n++;

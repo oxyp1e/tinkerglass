@@ -243,6 +243,8 @@ export async function makePlan(
   if (plat.headless) lines.push("session headless");
   const defaultBypass = (device.keys as Record<string, { code: number }>)[device.bypass_key].code;
   if (plat.bypassKeyCode !== defaultBypass) lines.push(`bypass_key ${plat.bypassKeyCode}`);
+  if (plat.bootAttemptsSafe !== undefined && plat.bootAttemptsMax !== undefined)
+    lines.push(`boot_attempts ${plat.bootAttemptsSafe} ${plat.bootAttemptsMax}`);
   for (const m of mods) lines.push(`mod ${m.manifest.id} ${m.manifest.version} ${isCore(m.manifest.id) ? "core" : "mod"}`);
   for (const m of mods)
     if (m.manifest.service) lines.push(`service ${m.manifest.id} ${modRoot(m.manifest.id)}/bin/${m.manifest.service.run}`);
