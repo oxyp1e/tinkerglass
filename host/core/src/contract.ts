@@ -10,6 +10,11 @@ export type AdbMethod = "engpc" | "blackbox";
  *  unreliable (split from the AVC's view and re-set by the kernel), so privileged work runs
  *  in the session domain via runcon instead; SELinux stays enforcing. */
 export type SelinuxStrategy = "permissive" | "domain";
+/** How boot-start persistence is triggered on this platform. cache_upgrade_test: the goggles'
+ *  ephemeral, self-re-planting /cache saved-command (the default). vendor_init_stanza: a persistent
+ *  /vendor init stanza that always execs `tgd boot` and is gated by the /data arm flag (headless
+ *  targets with no writable /cache trigger, e.g. za530). */
+export type BootTrigger = "cache_upgrade_test" | "vendor_init_stanza";
 
 export interface PlatformInfo {
   id: PlatformId;
@@ -20,6 +25,12 @@ export interface PlatformInfo {
   bypassKeyCode: number;
   adbMethod: AdbMethod;
   selinux: SelinuxStrategy;
+  bootTrigger: BootTrigger;
+  /** Safe-mode threshold N: at N..M-1 bad boots, arm the rescue session but skip service.run mods.
+   *  Undefined ⇒ binary behavior (no safe band; the global limits.boot_attempts_max applies). */
+  bootAttemptsSafe?: number;
+  /** Per-platform override M of the global limits.boot_attempts_max; at >=M, arm nothing. */
+  bootAttemptsMax?: number;
 }
 
 export const DEFAULT_PLATFORM: PlatformId = device.platform as PlatformId;
@@ -40,6 +51,9 @@ export function platformInfo(id?: string | null): PlatformInfo {
     bypassKeyCode: p.bypass_key_code,
     adbMethod: p.adb_method as AdbMethod,
     selinux: ((p as { selinux?: string }).selinux ?? "permissive") as SelinuxStrategy,
+    bootTrigger: ((p as { boot_trigger?: string }).boot_trigger ?? "cache_upgrade_test") as BootTrigger,
+    bootAttemptsSafe: (p as { boot_attempts_safe?: number }).boot_attempts_safe,
+    bootAttemptsMax: (p as { boot_attempts_max?: number }).boot_attempts_max,
   };
 }
 
