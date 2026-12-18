@@ -99,6 +99,7 @@
     "armed": "armed",
     "disabled": "disabled",
     "attempts": "attempts",
+    "boot_trigger": "boot_trigger",
     "build": "build",
     "install_id": "install_id",
     "last_boot": "last_boot",

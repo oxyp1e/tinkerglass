@@ -139,6 +139,10 @@ int idx_load(idx_t *x, const char *path, char *err, int errlen) {
             x->boot_attempts_safe = (int)safe;
             x->boot_attempts_max = (int)max;
             have_boot_attempts = 1;
+        } else if (!strcmp(t, "boot_trigger") && nt == 2) {
+            if (x->boot_stanza) FAIL("line %d: duplicate boot_trigger", lineno);
+            if (strcmp(tok[1], "stanza")) FAIL("line %d: bad boot_trigger '%s'", lineno, tok[1]);
+            x->boot_stanza = 1;
         } else {
             FAIL("line %d: unknown record '%s'", lineno, t);
         }

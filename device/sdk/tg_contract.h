@@ -70,6 +70,7 @@
 #define TG_FILE_ARMED "armed"
 #define TG_FILE_DISABLED "disabled"
 #define TG_FILE_ATTEMPTS "attempts"
+#define TG_FILE_BOOT_TRIGGER "boot_trigger"
 #define TG_FILE_BUILD "build"
 #define TG_FILE_INSTALL_ID "install_id"
 #define TG_FILE_LAST_BOOT "last_boot"

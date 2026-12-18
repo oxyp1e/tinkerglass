@@ -191,7 +191,10 @@ test("za530 platform planning selects only za530 cores and emits headless index"
   assert.deepEqual(plan.mods.map((m) => m.manifest.id), ["core.link", "air_tool"]);
   assert.match(plan.index, /^session headless$/m);
   assert.match(plan.index, /^bypass_key 200$/m);
+  assert.match(plan.index, /^boot_trigger stanza$/m); // za530 boot start is a permanent /vendor init stanza
   assert.doesNotMatch(plan.index, /^preload /m);
+  const gogglesPlan = await makePlan(b, { mods: ["goggles_only"], bootStart: false }, "01.00.1600", "zv902");
+  assert.doesNotMatch(gogglesPlan.index, /^boot_trigger /m); // the goggles keep the default /cache trigger
   await assert.rejects(makePlan(b, { mods: ["goggles_only"], bootStart: false }, "01.00.0400", "za530"), /not compatible with za530/);
   assert.equal(firmwareFromBuild("10.00.17.07", "za530"), "01.00.0400");
   assert.equal(platformFromBuild("10.00.17.07|e3t_za530-userdebug"), "za530");
@@ -240,4 +243,5 @@ test("core and mod service declarations validate build.bins and emit service lin
   assert.match(plan.index, /^service core\.example core\/bin\/tinkerglass_example$/m);
   assert.match(plan.index, /^service o4_svc mods\/o4_svc\/bin\/o4_svc$/m);
   assert.match(plan.index, /^boot_attempts 3 5$/m); // za530 tiered thresholds N=3 / M=5
+  assert.match(plan.index, /^boot_trigger stanza$/m); // za530 boot start is a permanent /vendor init stanza
 });

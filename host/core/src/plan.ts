@@ -245,6 +245,9 @@ export async function makePlan(
   if (plat.bypassKeyCode !== defaultBypass) lines.push(`bypass_key ${plat.bypassKeyCode}`);
   if (plat.bootAttemptsSafe !== undefined && plat.bootAttemptsMax !== undefined)
     lines.push(`boot_attempts ${plat.bootAttemptsSafe} ${plat.bootAttemptsMax}`);
+  // A platform whose boot start is a permanent /vendor init stanza (not the ephemeral /cache
+  // trigger) tells the device so: arm/disarm then stay flag-only and never plant or remove a trigger.
+  if (plat.bootTrigger === "vendor_init_stanza") lines.push("boot_trigger stanza");
   for (const m of mods) lines.push(`mod ${m.manifest.id} ${m.manifest.version} ${isCore(m.manifest.id) ? "core" : "mod"}`);
   for (const m of mods)
     if (m.manifest.service) lines.push(`service ${m.manifest.id} ${modRoot(m.manifest.id)}/bin/${m.manifest.service.run}`);

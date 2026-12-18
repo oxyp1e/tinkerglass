@@ -13,6 +13,8 @@
  *   session ui|headless        optional; default ui (dji_glasses + preload)
  *   bypass_key <code>          optional; evdev key code for boot bypass (default TG_BYPASS_KEY_CODE)
  *   boot_attempts <safe> <max> optional; tiered bands: >=safe safe mode (mods off), >=max pause
+ *   boot_trigger stanza        optional; boot start is a permanent /vendor init stanza, so
+ *                              arm/disarm stay flag-only and never touch the /cache trigger
  *
  * Unknown record types, duplicates, bad paths or missing references make the
  * whole index invalid. SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -65,6 +67,7 @@ typedef struct {
     int bypass_key;                    /* 0 = contract default (TG_BYPASS_KEY_CODE) */
     int boot_attempts_safe;            /* >=this: safe mode (mods off); 0 = no safe band */
     int boot_attempts_max;             /* >=this: pause; 0 = contract default (TG_LIMIT_BOOT_ATTEMPTS_MAX) */
+    int boot_stanza;                   /* 1 = boot start is a permanent /vendor init stanza, not the /cache trigger */
     int safe_mode;                     /* runtime (not parsed): set at the boot gate in the safe band */
 } idx_t;
 
