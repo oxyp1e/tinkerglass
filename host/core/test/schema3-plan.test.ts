@@ -245,3 +245,42 @@ test("core and mod service declarations validate build.bins and emit service lin
   assert.match(plan.index, /^boot_attempts 3 5$/m); // za530 tiered thresholds N=3 / M=5
   assert.match(plan.index, /^boot_trigger stanza$/m); // za530 boot start is a permanent /vendor init stanza
 });
+
+test("a rescue service emits a rescue record (always-on), a plain service emits a service record", async () => {
+  // Validation accepts a rescue flag on a service, still checking build.bins.
+  const rescueMod = mod("o4_rescue", {
+    default: false,
+    platforms: { za530: "1.0.400" },
+    build: { bins: { rescue_adb: { src: ["rescue_adb.c"] } } },
+    service: { run: "rescue_adb", rescue: true },
+  });
+  assert.equal(rescueMod.manifest.service?.rescue, true);
+  assert.throws(
+    () => mod("bad_rescue", { platforms: { za530: "1.0.400" }, build: { bins: { helper: { src: ["a.c"] } } }, service: { run: "missing", rescue: true } }),
+    /service runs unknown binary/,
+  );
+  const plainMod = mod("o4_svc", {
+    default: false,
+    platforms: { za530: "1.0.400" },
+    build: { bins: { o4_svc: { src: ["main.c"] } } },
+    service: { run: "o4_svc" },
+  });
+  const tgdBytes = new TextEncoder().encode("tgd");
+  const rcBytes = new TextEncoder().encode("rc");
+  const runtime = {
+    files: [
+      { path: "bin/tgd", sha256: "a".repeat(64), size: tgdBytes.length, mode: "0755" as const, label: "exec" as const },
+      { path: "boot.rc", sha256: "b".repeat(64), size: rcBytes.length, mode: "0644" as const, label: "file" as const },
+    ],
+  };
+  const b: Bundle = {
+    meta: { schema: 2, name: "tinkerglass", version: "0.4.0", sdk: "1.1.0", runtime, mods: [rescueMod, plainMod] },
+    files: new Map([["bin/tgd", tgdBytes], ["boot.rc", rcBytes]]),
+    source: "local",
+  };
+  const plan = await makePlan(b, { mods: ["o4_rescue", "o4_svc"], bootStart: false }, "01.00.0400", "za530");
+  assert.match(plan.index, /^rescue o4_rescue mods\/o4_rescue\/bin\/rescue_adb$/m); // always-on
+  assert.match(plan.index, /^service o4_svc mods\/o4_svc\/bin\/o4_svc$/m); // droppable in safe mode
+  assert.doesNotMatch(plan.index, /^service o4_rescue /m); // the rescue mod is never a plain service
+  assert.doesNotMatch(plan.index, /^rescue o4_svc /m);
+});

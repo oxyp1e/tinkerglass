@@ -66,7 +66,7 @@ typedef struct tgd_core {
     int64_t started, next, term_at;
     long backoff_ms;
 } tgd_core;
-#define TGD_CORES (2 + IDX_MAX_SERVICES)
+#define TGD_CORES (2 + IDX_MAX_RESCUE + IDX_MAX_SERVICES)
 typedef struct tgd_cores { tgd_core c[TGD_CORES]; int n; } tgd_cores;
 void cores_setup(tgd_cores *s, const char *version_dir, const idx_t *x);
 void cores_poll(tgd_cores *s);    /* start when due, notice a death (never blocks) */

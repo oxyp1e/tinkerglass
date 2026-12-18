@@ -69,7 +69,8 @@
       "type": "object",
       "required": ["run"],
       "properties": {
-        "run": { "$ref": "#/$defs/key", "description": "Must name an existing build.bins entry; checked at runtime." }
+        "run": { "$ref": "#/$defs/key", "description": "Must name an existing build.bins entry; checked at runtime." },
+        "rescue": { "type": "boolean", "description": "Always-on rescue core: supervised in every boot band, safe mode included, instead of being dropped like a plain service in safe mode." }
       }
     },
     "config": {

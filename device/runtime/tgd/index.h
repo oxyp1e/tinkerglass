@@ -8,6 +8,9 @@
  *   file <relpath> <mode octal> <label exec|lib|file|config> <sha256> <size>
  *   preload <relpath>          LD_PRELOAD order; the first one is the loader
  *   mod <id> <version> <kind>
+ *   service <id> <relpath>     program supervised by tgd; dropped in safe mode
+ *   rescue <id> <relpath>      like service, but always-on (safe mode included): the root-ADB
+ *                              channel that keeps a degraded unit reachable
  *   dir <name>                 run/<name> and data/<name> dirs to create
  *   boot_rc <relpath>          fixed rc init parses after ctl.loadrc (boot start)
  *   session ui|headless        optional; default ui (dji_glasses + preload)
@@ -27,6 +30,7 @@
 #define IDX_MAX_PRELOAD 32
 #define IDX_MAX_MODS 64
 #define IDX_MAX_SERVICES 8
+#define IDX_MAX_RESCUE 2
 #define IDX_TOKEN 64
 
 typedef struct {
@@ -60,6 +64,8 @@ typedef struct {
     idx_mod mods[IDX_MAX_MODS];
     int nservices;
     idx_service services[IDX_MAX_SERVICES];
+    int nrescue;
+    idx_service rescue[IDX_MAX_RESCUE];   /* always-on cores: supervised in every band, safe mode included */
     int ndirs;
     char dirs[IDX_MAX_MODS][IDX_TOKEN];
     char rc[TG_LIMIT_MAX_PATH + 1];   /* empty: no boot start */

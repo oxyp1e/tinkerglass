@@ -19,6 +19,7 @@ export interface MenuEntry {
 
 export interface ServiceDecl {
   run: string;            // name of one of build.bins, started and supervised by tgd
+  rescue?: boolean;       // always-on: supervised in every band, safe mode included (not dropped like a plain service)
 }
 
 export interface ConfigField {

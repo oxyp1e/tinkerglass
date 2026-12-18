@@ -250,7 +250,10 @@ export async function makePlan(
   if (plat.bootTrigger === "vendor_init_stanza") lines.push("boot_trigger stanza");
   for (const m of mods) lines.push(`mod ${m.manifest.id} ${m.manifest.version} ${isCore(m.manifest.id) ? "core" : "mod"}`);
   for (const m of mods)
-    if (m.manifest.service) lines.push(`service ${m.manifest.id} ${modRoot(m.manifest.id)}/bin/${m.manifest.service.run}`);
+    // A rescue service is wired always-on (hub/link-like) so it survives safe mode; a plain service
+    // is dropped in safe mode. Same path shape; the record type is the only difference.
+    if (m.manifest.service)
+      lines.push(`${m.manifest.service.rescue ? "rescue" : "service"} ${m.manifest.id} ${modRoot(m.manifest.id)}/bin/${m.manifest.service.run}`);
   for (const m of mods) lines.push(`dir ${dirName(m.manifest.id)}`);
   lines.push(`boot_rc ${bootRc}`);
 

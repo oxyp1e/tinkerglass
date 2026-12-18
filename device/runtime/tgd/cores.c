@@ -58,6 +58,14 @@ void cores_setup(tgd_cores *s, const char *version_dir, const idx_t *x) {
     /* the link reads the version's menu file (the apps it may start) */
     core_setup(&s->c[1], "link", NULL, TG_FILE_LINK, 0, 1, version_dir, x);
     s->n = 2;
+    /* Rescue cores (e.g. root-ADB on the O4 air unit) are wired always-on, like the hub and the
+     * link, so they survive safe mode: the whole point of the safe band is to keep a channel to
+     * connect and fix a degraded unit, so this channel must not be among the droppable services. */
+    for (int i = 0; i < x->nrescue && s->n < TGD_CORES; i++) {
+        core_setup(&s->c[s->n], x->rescue[i].id, x->rescue[i].id, x->rescue[i].path,
+                   0, 0, version_dir, x);
+        s->n++;
+    }
     /* Safe mode (set at the boot gate after repeated unhealthy starts) brings up the core
      * rescue session but leaves the service.run mods off, so a bad mod cannot keep crash-
      * looping the unit while a host connects to fix it. */
