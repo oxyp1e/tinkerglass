@@ -128,14 +128,14 @@ static int adbd_running(void) {
     return !strcmp(st, "running");
 }
 
-/* True when root-ADB is up, judged only from properties — which are readable in the dji_services
- * domain the rescue core runs in. adbd running and the active USB composition includes adb is
- * enough. Deliberately does NOT stat the functionfs endpoint: /dev/usb-ffs is not accessible from
- * dji_services, so an access() there is always denied and would wrongly report ADB down. */
+/* True when root-ADB is up, judged from the adbd service state alone — a property, readable in the
+ * dji_services domain this core runs in. If adbd is running it is bound to its USB function and
+ * reachable whatever the composition is named; checking sys.usb.state for the literal "adb" was too
+ * strict and misread tinkerglass's own USB mode (a different composition name) as ADB-down, tearing
+ * down a working channel. No functionfs-endpoint stat either: /dev/usb-ffs is not accessible from
+ * dji_services. */
 static int adb_up(void) {
-    char us[64];
-    getprop("sys.usb.state", us, sizeof us);
-    return adbd_running() && strstr(us, "adb") != NULL;
+    return adbd_running();
 }
 
 /* Bring up root-ADB and the ADB USB composition. Returns 1 on success, 0 if it had to revert.
