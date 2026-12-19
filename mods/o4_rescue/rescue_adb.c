@@ -66,18 +66,35 @@ static void setprop(const char *key, const char *val) {
     run(argv);
 }
 
-/* Read property `key` into out (NUL-terminated, trailing newline stripped); "" if unavailable. */
+/* Read property `key` into out (NUL-terminated, trailing newline stripped); "" if unavailable.
+ * Uses a direct fork+execv of /system/bin/getprop (no shell): the dji_services domain the rescue
+ * core runs in cannot exec a shell, so popen() silently returns nothing — which made this core
+ * read every property as empty and tear down an already-up ADB channel. execv works there (setprop
+ * uses it), so capture getprop's stdout over a pipe the same way. */
 static void getprop(const char *key, char *out, size_t n) {
     out[0] = 0;
-    char cmd[256];
-    snprintf(cmd, sizeof cmd, "/system/bin/getprop %s", key);
-    FILE *f = popen(cmd, "r");
-    if (!f) return;
-    if (fgets(out, (int)n, f)) {
-        size_t len = strlen(out);
-        while (len && (out[len - 1] == '\n' || out[len - 1] == '\r')) out[--len] = 0;
+    int fds[2];
+    if (pipe(fds) < 0) return;
+    pid_t pid = fork();
+    if (pid < 0) { close(fds[0]); close(fds[1]); return; }
+    if (pid == 0) {
+        close(fds[0]);
+        dup2(fds[1], 1);
+        close(fds[1]);
+        char *argv[] = { (char *)"/system/bin/getprop", (char *)key, NULL };
+        execv(argv[0], argv);
+        _exit(127);
     }
-    pclose(f);
+    close(fds[1]);
+    size_t off = 0;
+    ssize_t r;
+    while (off + 1 < n && (r = read(fds[0], out + off, n - 1 - off)) > 0) off += (size_t)r;
+    out[off] = 0;
+    close(fds[0]);
+    int st;
+    waitpid(pid, &st, 0);
+    size_t len = strlen(out);
+    while (len && (out[len - 1] == '\n' || out[len - 1] == '\r')) out[--len] = 0;
 }
 
 /* Free the smartsocket port 5037: adbd aborts if a DJI-left adb client still holds it. */
@@ -111,10 +128,34 @@ static int adbd_running(void) {
     return !strcmp(st, "running");
 }
 
-/* Bring up root-ADB and the ADB USB composition. Returns 1 on success, 0 if it had to revert. */
+/* True when root-ADB is up, judged only from properties — which are readable in the dji_services
+ * domain the rescue core runs in. adbd running and the active USB composition includes adb is
+ * enough. Deliberately does NOT stat the functionfs endpoint: /dev/usb-ffs is not accessible from
+ * dji_services, so an access() there is always denied and would wrongly report ADB down. */
+static int adb_up(void) {
+    char us[64];
+    getprop("sys.usb.state", us, sizeof us);
+    return adbd_running() && strstr(us, "adb") != NULL;
+}
+
+/* Bring up root-ADB and the ADB USB composition. Returns 1 on success, 0 if it had to revert.
+ * If ADB is already up, keep it as-is: re-switching sys.usb.config mid-session is destructive on
+ * za530 (`sys.usb.config none` unbinds the gadget and the rebind does not reliably take), so the
+ * composition is only switched when ADB is genuinely absent — the real rescue case. */
 static int enable_adb(void) {
     setprop("service.adb.root", "1");
     setprop("service.adb.tcp.port", "5555");
+
+    if (adb_up()) {
+        logf("root-ADB already up (adbd running, composition includes adb); keeping it");
+        return 1;
+    }
+
+    {
+        char us[64];
+        getprop("sys.usb.state", us, sizeof us);
+        logf("root-ADB not up (adbd_running=%d, sys.usb.state=%s); switching composition", adbd_running(), us);
+    }
     clear_stale_adb();
     sleep(1);
 
@@ -124,9 +165,7 @@ static int enable_adb(void) {
 
     for (int i = 0; i < BRINGUP_TRIES; i++) {
         sleep(1);
-        char us[64];
-        getprop("sys.usb.state", us, sizeof us);
-        if (adbd_running() && !strcmp(us, USB_ADB) && access(ADB_EP, F_OK) == 0) {
+        if (adb_up()) {
             logf("root-ADB up (adbd running, %s, %s present)", USB_ADB, ADB_EP);
             return 1;
         }
