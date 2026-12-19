@@ -350,9 +350,16 @@ test("za530: privileged work runs in the session domain; no permissive switch", 
     { firmware: fwz, target: "vendor", log: quiet });
   assert.equal(res.ok, true, res.error);
   const runs = dev.commands.filter((c) => c.includes("bin/tgd "));
-  const unprefixed = runs.filter((c) => !c.includes("for __i in 1 2 3; do ") || !c.includes("runcon u:r:dji_services:s0"));
-  assert.ok(runs.length > 0 && unprefixed.length === 0,
-    `every tgd run enters the session domain; unprefixed: ${unprefixed.map((c) => c.slice(0, 120)).join(" | ")}`);
+  // The commit writes /vendor; on za530 that runs in the install domain (su), not the session
+  // domain (dji_services is denied the /vendor remount here, the inverse of the goggles). Every
+  // other (runtime) tgd run still enters the session domain.
+  const commits = runs.filter((c) => / commit /.test(c));
+  const runtime = runs.filter((c) => !/ commit /.test(c));
+  const unprefixed = runtime.filter((c) => !c.includes("for __i in 1 2 3; do ") || !c.includes("runcon u:r:dji_services:s0"));
+  assert.ok(unprefixed.length === 0,
+    `runtime tgd runs enter the session domain; unprefixed: ${unprefixed.map((c) => c.slice(0, 120)).join(" | ")}`);
+  assert.ok(commits.length > 0 && commits.every((c) => !c.includes("runcon u:r:dji_services:s0")),
+    `the commit writes /vendor in the install domain (su), not dji_services; got: ${commits.map((c) => c.slice(0, 120)).join(" | ")}`);
   assert.equal(dev.selinux, "Permissive", "the flip opened the window (the real kernel keeps enforcing its own view)");
 });
 

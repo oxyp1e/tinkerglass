@@ -20,6 +20,8 @@
       "bypass_key_code": 200,
       "adb_method": "blackbox",
       "selinux": "domain",
+      "install_domain": "su",
+      "$comment_install_domain": "The install-time commit writes /vendor (a remount). On za530 that remount is permitted to the default su shell domain but denied to the session domain dji_services (the inverse of the goggles), so the commit runs in su while boot/start/usb stay in dji_services.",
       "boot_trigger": "vendor_init_stanza",
       "boot_attempts_safe": 3,
       "boot_attempts_max": 5,

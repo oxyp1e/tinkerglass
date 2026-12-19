@@ -50,14 +50,20 @@ export type TgdResult = { ok: true; [k: string]: unknown } | { ok: false; error:
  *  sets properties, execs services — all refused to `su` there); the start/usb callers already
  *  pass a runcon'd binary, so only the flip-and-probe loop is prefixed then. A compound command
  *  (`a; b`) is wrapped in sh -c: a leading runcon would cover only the first simple command. */
-export function privileged(dev: Device, cmd: string): string {
-  if (platformInfo(dev.firmware?.platform).selinux !== "domain") return cmd;
+export function privileged(dev: Device, cmd: string, opts?: { install?: boolean }): string {
+  const plat = platformInfo(dev.firmware?.platform);
+  if (plat.selinux !== "domain") return cmd;
+  // The install-time commit writes /vendor (a remount). When the platform names an install domain,
+  // run it there instead of the session domain: on za530 the /vendor remount is permitted to the
+  // default su shell but denied to dji_services, so the commit runs unwrapped (su) while runtime
+  // ops (boot/start/usb — which set properties and exec services) stay in the session domain.
+  if (opts?.install && plat.installDomain === "su") return cmd;
   const run = cmd.startsWith(`${RUNCON} `) ? cmd : `${RUNCON} ${device.init.session_domain} /system/bin/sh -c ${shq(cmd)}`;
   return `${domainPrefix(dev.firmware)}${run}`;
 }
 
-export async function tgd(dev: Device, args: string, bin = TGD): Promise<TgdResult> {
-  const r = await dev.sh(privileged(dev, `${bin} ${args} 2>&1`));
+export async function tgd(dev: Device, args: string, bin = TGD, opts?: { install?: boolean }): Promise<TgdResult> {
+  const r = await dev.sh(privileged(dev, `${bin} ${args} 2>&1`, opts));
   const line = r.out.trim().split("\n").filter((l) => l.startsWith("{")).pop();
   // a config reply carries passwords: never repeated in an error, whole or cut short
   const raw = args.startsWith("config") ? "" : r.out.trim().slice(-200);

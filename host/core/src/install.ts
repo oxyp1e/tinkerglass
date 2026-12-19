@@ -97,7 +97,7 @@ async function uploadAndCommit(dev: Device, plan: Plan, opts: InstallOpts) {
     await upload(dev, stage, plan, opts);
     opts.step?.("commit");
     opts.log(ram ? "installing into RAM…" : "installing (atomic swap, /vendor read-only afterwards)…");
-    const commit = await tgd(dev, `commit ${shq(stage)}${ram ? " --ram" : ""}`, `${stage}/files/${device.files.tgd}`);
+    const commit = await tgd(dev, `commit ${shq(stage)}${ram ? " --ram" : ""}`, `${stage}/files/${device.files.tgd}`, { install: true });
     if (!commit.ok) throw new Error(`install failed: ${commit.error}`);
     return commit;
   } catch (e) {

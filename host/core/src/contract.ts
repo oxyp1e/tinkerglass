@@ -25,6 +25,12 @@ export interface PlatformInfo {
   bypassKeyCode: number;
   adbMethod: AdbMethod;
   selinux: SelinuxStrategy;
+  /** SELinux domain for the install-time commit, which writes /vendor (a remount). On a "domain"
+   *  platform the commit runs here instead of the session domain: on za530 the /vendor remount is
+   *  permitted to the default `su` shell but denied to dji_services (the inverse of the goggles),
+   *  so the commit runs in su while runtime ops (boot/start/usb) stay in the session domain.
+   *  Undefined ⇒ the commit uses the session domain like every other privileged op. */
+  installDomain?: string;
   bootTrigger: BootTrigger;
   /** Safe-mode threshold N: at N..M-1 bad boots, arm the rescue session but skip service.run mods.
    *  Undefined ⇒ binary behavior (no safe band; the global limits.boot_attempts_max applies). */
@@ -51,6 +57,7 @@ export function platformInfo(id?: string | null): PlatformInfo {
     bypassKeyCode: p.bypass_key_code,
     adbMethod: p.adb_method as AdbMethod,
     selinux: ((p as { selinux?: string }).selinux ?? "permissive") as SelinuxStrategy,
+    installDomain: (p as { install_domain?: string }).install_domain,
     bootTrigger: ((p as { boot_trigger?: string }).boot_trigger ?? "cache_upgrade_test") as BootTrigger,
     bootAttemptsSafe: (p as { boot_attempts_safe?: number }).boot_attempts_safe,
     bootAttemptsMax: (p as { boot_attempts_max?: number }).boot_attempts_max,
