@@ -55,7 +55,7 @@
           "status": "supported",
           "build": "10.00.17.07",
           "boot_start": false,
-          "boot_start_note": "boot start on O4 Air Unit (01.00.0400) is not yet validated on hardware"
+          "boot_start_note": "the boot hook is hardware-validated on O4 Air Unit (01.00.0400): the recovery ladder and armed boot run on a real unit. Boot start stays off until `tg boot on`, and the firmware default stays false pending validation on a second unit."
         }
       }
     }
