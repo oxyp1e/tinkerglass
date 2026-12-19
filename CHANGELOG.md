@@ -6,6 +6,15 @@ Newest first.
 
 ## Unreleased
 
+### Added
+
+- **O4 Air Unit (za530): opt-in persistent boot start** behind a recovery ladder. A permanent
+  `/vendor` init stanza execs `tgd boot`, which no-ops to stock unless armed; a power-loss-durable
+  boot-attempt counter escalates a bad boot through safe mode (service mods held back, the rescue
+  core kept up) to paused, and a healthy boot clears it. Off by default (`boot_start:false`; the
+  `o4_rescue` mod is `default:false`). Builds on the za530 platform support (#222).
+
+
 ### SDK 1.4.0
 
 - `tg_style` in [tg_palette.h](device/sdk/tg_palette.h) and `tg_ui_set_style`: a theme can change the
