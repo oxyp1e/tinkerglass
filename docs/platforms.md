@@ -2,21 +2,22 @@
 
 Use the detected platform ID when selecting a bundle or declaring a mod's
 supported firmware. The [firmware contract](../contract/firmware.json) determines
-what this build supports. The O4 column describes [proposed support](https://github.com/oxyp1e/tinkerglass/blob/54580352ef7a42bbf03ff796253b9d0e5a184f7e/contract/firmware.json) for the
-**air unit**. Pairing goggles with an O4 aircraft does not change their platform.
+what this build supports. The O4 column is the **air unit**: its bundle builds
+with `tg dev build --platform=za530` (or `--experimental`) and is not part of a
+release. Pairing goggles with an O4 aircraft does not change their platform.
 
-| Feature | Goggles 3 (`zv902`) | Goggles N3 (`zv300`) | O4 Air Unit (`za530`, proposed) |
+| Feature | Goggles 3 (`zv902`) | Goggles N3 (`zv300`) | O4 Air Unit (`za530`, experimental) |
 |---|---|---|---|
-| Firmware | `01.00.1600` supported | `01.00.0900` supported | `01.00.0400` proposed, absent from this build |
+| Firmware | `01.00.1600` supported | `01.00.0900` supported | `01.00.0400` supported (experimental; the port is not re-validated on hardware, see [safety](safety.md)) |
 | Mod interface | Goggles menu and web app | Goggles menu and web app | Headless services, no goggles menu |
 | Wi-Fi and Bluetooth | Both present | Neither available to mods on the tested unit | Unverified |
 | Display | 1920 × 1080 per eye, up to 100 Hz | Single 1920 × 1080 LCD, up to 60 Hz | No local display |
 | Video output | Shared UI uses a 2048-byte NV12 stride at 1920 pixels | VOP 0, 256-byte row alignment, 2048-byte NV12 stride at 1920 pixels | No goggles video plane |
 | Sound | Piezo buzzer | Piezo buzzer, no speaker or headphone output observed | Unverified |
 | Head tracking | MCU attitude stream through the hub | M7 MCU present, standalone head tracking unverified | No headset |
-| SELinux during a session | Permissive | Enforcing | Separate domain policy proposed |
-| Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Installation proposed |
-| Try until restart | Available | Unavailable | RAM sessions proposed |
+| SELinux during a session | Permissive | Enforcing | Enforcing; the host server and every `tgd` command work in the `dji_services` domain |
+| Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Versioned directories under `/vendor/tinkerglass` |
+| Try until restart | Available | Unavailable | Available (RAM sessions) |
 | Start at power-on | Optional | Optional, off after installation | Unavailable |
 | tinkerglass USB mode | Available | Unavailable | Unverified |
 
