@@ -1,6 +1,6 @@
 // The human answer of `tg status`: sections of labelled rows, what needs attention last. Colour only where asked for.
 import { backendOf } from "../../core/src/backend.ts";
-import { failedStarts } from "../../core/src/bootstart.ts";
+import { bootStartSafe, failedStarts } from "../../core/src/bootstart.ts";
 import type { FirmwareInfo } from "../../core/src/contract.ts";
 import { isHealthy, suspect, type TgdStatus } from "../../core/src/tgd.ts";
 
@@ -85,6 +85,7 @@ export function statusText(s: TgdStatus | null, fw: FirmwareInfo, style: StatusS
   else {
     const notes = [
       ...(s.boot_trigger === false ? ["NO TRIGGER planted: tg boot on"] : []),
+      ...(bootStartSafe(s, fw.bootAttemptsSafe) ? [`safe mode from the next boot: ${bootStartSafe(s, fw.bootAttemptsSafe)}`] : []),
       ...(s.ram ? ["from the /vendor install; the temporary install has no boot rc"] : []),
     ];
     row("boot start", tag(s.boot_trigger === false ? "warn" : "ok", `armed, ${failedStarts(s)}/${s.attempts_max} failed starts`), ...notes);

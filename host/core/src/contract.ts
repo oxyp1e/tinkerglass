@@ -61,6 +61,8 @@ interface PlatformFirmware {
   persistent_install?: boolean;
   /** file names in /vendor/etc/init that the platform's stock firmware ships (names only) */
   stock_vendor_init?: string[];
+  /** the platform's own device.json limits (zv300's UI timings, the O4's recovery ladder) */
+  limits?: Record<string, number>;
   /** evdev code of the key held at power-on for a stock boot, when not device.json's bypass_key */
   bypass_key_code?: number;
   session_access?: SessionAccess;
@@ -144,6 +146,10 @@ export interface FirmwareInfo {
   usbMode: boolean;
   /** whether the platform takes a persistent install (contract persistent_install, default true) */
   persistentInstall: boolean;
+  /** failed boot starts in a row from which the next boot runs safe mode (no mod services), and
+   *  from which boot start pauses (contract limits; safe equals max where there is no safe band) */
+  bootAttemptsSafe: number;
+  bootAttemptsMax: number;
   sessionAccess: SessionAccess;
   /** the dji_blackbox ADB unlock of a platform without a handshake (O4 Air Unit), else null */
   adbUnlock: AdbUnlockConfig | null;
@@ -178,6 +184,8 @@ export function firmwareInfo(version: string | null, platform: string = targetPl
     headless: p?.headless === true,
     usbMode: p?.usb_mode !== false,
     persistentInstall: p?.persistent_install !== false,
+    bootAttemptsSafe: p?.limits?.boot_attempts_safe ?? device.limits.boot_attempts_safe,
+    bootAttemptsMax: p?.limits?.boot_attempts_max ?? device.limits.boot_attempts_max,
     sessionAccess: p?.session_access ?? "permissive",
     adbUnlock: p?.adb_unlock ?? null,
   };

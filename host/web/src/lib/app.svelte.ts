@@ -202,7 +202,7 @@ class App {
     const u = this.status?.usb;
     return !!u?.restart && u.enabled && !u.active && !this.status?.ram && !!this.status?.installed;
   }
-  get bootState(): BootStartState { return bootStartState(this.status, !!this.fw?.bootStart); }
+  get bootState(): BootStartState { return bootStartState(this.status, !!this.fw?.bootStart, this.fw?.bootAttemptsSafe); }
 
   /** Developer tools (terminal, remote screen, file pull) run over the control link too, so
    *  toggling developer mode does not switch transports. */

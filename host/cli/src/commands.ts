@@ -647,7 +647,7 @@ deviceOptions(program.command("uninstall").description("remove tinkerglass from 
   }));
 
 /** What boot start does by itself, for safety (the web app shows the same note, host/core). */
-const ARMED_NOTE = `armed. ${bootStartText("with tg boot on")}\ntg status shows the last boot.`;
+const armedNote = (fw: FirmwareInfo) => `armed. ${bootStartText("with tg boot on", fw)}\ntg status shows the last boot.`;
 
 deviceOptions(program.command("stop").description("stop the mods; the stock UI comes back"))
   .action(act<DeviceOpts>((r) => withGoggles(r, async ({ g }) => {
@@ -714,7 +714,7 @@ deviceOptions(program.command("boot").description("start at power-on: on = at ev
     if (mode === "on" && s?.ram) throw new Error(`a temporary install is running: tg dev push --undo (or restart ${deviceWords(fw).the}) first, then tg boot on`);
     const res = { ok: true, message: await backendOf(fw).setBootMode(g, mode, { ...o(r.out), service: serviceChannel(r, fw) }) };
     if (mode === "on") await usbIfWanted(g, o(r.out));
-    r.out(mode === "on" ? ARMED_NOTE
+    r.out(mode === "on" ? armedNote(fw)
       : mode === "never" ? "never: no session starts, at power-on or by hand (the kill switch), until tg boot on or off"
       : `boot start off (the trigger is removed)${s?.ram ? "; to turn it on again: tg dev push --undo (or a restart), then tg boot on" : ""}`, res);
     return 0;

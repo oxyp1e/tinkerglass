@@ -1,15 +1,20 @@
 // Boot start as people see it: what it does, when it turns itself off, and its state, in
 // one place for `tg boot`/`tg status` and the web app. The behaviour is tgd's (session.c, boot.c;
 // docs/safety.md); the numbers come from the contract.
-import { device } from "./contract.ts";
+import { device, type FirmwareInfo } from "./contract.ts";
 import { SessionMode } from "./gen/tinkerglass-control.ts";
 import type { TgdStatus } from "./tgd.ts";
 
-const count = (n: number) => ["no", "one", "two", "three", "four"][n] ?? String(n);
+const count = (n: number) => ["no", "one", "two", "three", "four", "five"][n] ?? String(n);
 
-/** The rules, in plain words. `again` names how to switch it on again ("here", "tg boot on"). */
-export function bootStartNote(again = "here") {
+/** The rules, in plain words. `again` names how to switch it on again ("here", "tg boot on");
+ *  `fw` gives these goggles' own thresholds (the O4's safe mode). */
+export function bootStartNote(again = "here", fw?: Pick<FirmwareInfo, "bootAttemptsSafe" | "bootAttemptsMax">) {
+  const max = fw?.bootAttemptsMax ?? device.limits.boot_attempts_max, safe = fw?.bootAttemptsSafe ?? max;
   return {
+    safe: safe < max
+      ? `After ${count(safe)} starts in a row that failed, the next ones run in safe mode: the core processes, but not the mods' own programs, until a start runs cleanly.`
+      : null,
     what: "The mods start by themselves at every normal power-on, about 20 s in, after the stock menu.",
     oneBoot: {
       title: "Skipped for one boot only",
@@ -22,7 +27,7 @@ export function bootStartNote(again = "here") {
     untilOn: {
       title: `Turned off until you switch it on again ${again}`,
       items: [
-        `${count(device.limits.boot_attempts_max)} starts in a row failed to run ${device.limits.health_check_s} s without trouble (a crash, a hang, or a power cut or switch-off in that time)`,
+        `${count(max)} starts in a row failed to run ${device.limits.health_check_s} s without trouble (a crash, a hang, or a power cut or switch-off in that time)`,
         "DJI updated the goggles' firmware",
         "DJI cleared the goggles' cache",
       ],
@@ -31,15 +36,16 @@ export function bootStartNote(again = "here") {
 }
 
 /** The note as text lines (the CLI). */
-export function bootStartText(again: string): string {
-  const n = bootStartNote(again);
-  return [n.what, `${n.oneBoot.title}: ${n.oneBoot.items.join("; ")}.`, `${n.untilOn.title}: ${n.untilOn.items.join("; ")}.`].join("\n");
+export function bootStartText(again: string, fw?: Pick<FirmwareInfo, "bootAttemptsSafe" | "bootAttemptsMax">): string {
+  const n = bootStartNote(again, fw);
+  return [n.what, `${n.oneBoot.title}: ${n.oneBoot.items.join("; ")}.`, ...(n.safe ? [n.safe] : []), `${n.untilOn.title}: ${n.untilOn.items.join("; ")}.`].join("\n");
 }
 
 export type BootStartState =
   | "unavailable"   // this firmware has no known boot trigger
   | "off"
   | "on"
+  | "safe"          // armed, and the next boot runs safe mode (the mods' programs held back)
   | "paused";       // armed, but tgd turned it off until it is armed again
 
 /** The starts that stay counted as failed. tgd counts a boot start as an attempt from the moment
@@ -61,10 +67,21 @@ export function bootStartPause(s: TgdStatus | null): string | null {
   return null;
 }
 
-export function bootStartState(s: TgdStatus | null, firmwareHasTrigger: boolean): BootStartState {
-  if (!firmwareHasTrigger) return "unavailable";
-  if (!s?.armed) return "off";
-  return bootStartPause(s) ? "paused" : "on";
+/** Why an armed boot start runs safe mode on the next boot; null when it runs in full or not at
+ *  all. `safeAt`: these goggles' bootAttemptsSafe (none below the pause: never safe mode). */
+export function bootStartSafe(s: TgdStatus | null, safeAt?: number): string | null {
+  if (!s?.armed || safeAt === undefined || safeAt >= s.attempts_max) return null;
+  const failed = failedStarts(s);
+  if (failed < safeAt || failed >= s.attempts_max) return null;
+  return `${count(failed)} starts in a row didn't run ${device.limits.health_check_s} s without trouble, so the mods' programs are held back`;
+}
+
+/** A unit armed by hand where the firmware entry offers no boot start (the O4's opt-in) still
+ *  shows its state, so it can be turned off. */
+export function bootStartState(s: TgdStatus | null, firmwareHasTrigger: boolean, safeAt?: number): BootStartState {
+  if (!s?.armed) return firmwareHasTrigger ? "off" : "unavailable";
+  if (bootStartPause(s)) return "paused";
+  return bootStartSafe(s, safeAt) ? "safe" : "on";
 }
 
 /** status.last_boot ("<ISO time> <what>") as { at, text, tone } for display. */
@@ -75,6 +92,7 @@ export function lastBoot(s: TgdStatus | null): { at: Date | null; text: string; 
   const at = m ? new Date(m[1]) : null, what = m ? m[2] : raw;
   const map: [RegExp, string, "ok" | "warn" | "bad" | "idle"][] = [
     [/^ok\b/, "Started fine", "ok"],
+    [/^safe mode/, "Safe mode: the mods' programs held back", "warn"],
     [/^bypassed/, "Skipped: BACK at power-on", "idle"],
     [/^skipped: firmware build changed/, "Skipped: the firmware changed", "warn"],
     [/^skipped: /, "S" + what.slice(1), "idle"],

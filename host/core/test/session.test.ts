@@ -1,8 +1,8 @@
 // Session progress and boot start, as the CLI and the web app show them (pure parts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bootStartNote, bootStartPause, bootStartState, bootStartText, failedStarts, lastBoot } from "../src/bootstart.ts";
-import { device } from "../src/contract.ts";
+import { bootStartNote, bootStartPause, bootStartSafe, bootStartState, bootStartText, failedStarts, lastBoot } from "../src/bootstart.ts";
+import { device, firmwareInfo } from "../src/contract.ts";
 import { SessionMode } from "../src/gen/tinkerglass-control.ts";
 import { bootUnconfirmed, enterUsbMode, uninstall, usbSwitchWanted } from "../src/install.ts";
 import type { LinkGoggles } from "../src/goggles.ts";
@@ -80,12 +80,31 @@ test("boot start note: one text for tg and the app, numbers from the contract", 
 test("boot start state: off, on, paused (ladder, firmware update, wiped hook), unavailable", () => {
   assert.equal(bootStartState(st({}), true), "off");
   assert.equal(bootStartState(st({ armed: true }), true), "on");
-  assert.equal(bootStartState(st({ armed: true }), false), "unavailable");
+  assert.equal(bootStartState(st({}), false), "unavailable");
+  // armed by hand where the firmware entry offers none (the O4's opt-in): its state, so it can go off
+  assert.equal(bootStartState(st({ armed: true }), false), "on");
   assert.equal(bootStartState(st({ armed: true, attempts: 2 }), true), "paused");
   assert.match(bootStartPause(st({ armed: true, attempts: 2 }))!, /two starts/);
   assert.equal(bootStartState(st({ armed: true, build: { current: "b2", installed: "b1" } }), true), "paused");
   assert.equal(bootStartState(st({ armed: true, boot_trigger: false }), true), "paused");
   assert.equal(bootStartState(st({ armed: true, tree: "/data/tinkerglass/run has mode 755, not 775" }), true), "on");
+});
+
+test("boot start state: the safe band between on and paused (the O4: safe at 3, pause at 5)", () => {
+  const o4 = firmwareInfo("01.00.0400", "za530");
+  const at = (attempts: number, info: string | null = null) => st({ armed: true, attempts, attempts_max: o4.bootAttemptsMax, info });
+  assert.deepEqual([0, 2, 3, 4, 5].map((n) => bootStartState(at(n), o4.bootStart, o4.bootAttemptsSafe)), ["on", "on", "safe", "safe", "paused"]);
+  assert.match(bootStartSafe(at(3), o4.bootAttemptsSafe)!, /three starts .* held back/);
+  assert.equal(bootStartSafe(at(5), o4.bootAttemptsSafe), null, "at the max it pauses instead");
+  // the boot in flight is not one of them (tgd gives the attempt back when it is healthy)
+  assert.equal(bootStartState(at(3, "mode=boot tgd=1 ui=0 started=1000 healthy=0"), o4.bootStart, o4.bootAttemptsSafe), "on");
+  // no safe band (safe equals max): never safe mode
+  const g3 = firmwareInfo("01.00.1600", "zv902");
+  assert.equal(bootStartSafe(st({ armed: true, attempts: 1 }), g3.bootAttemptsSafe), null);
+  assert.equal(bootStartNote("here", g3).safe, null);
+  assert.match(bootStartNote("here", o4).safe!, /three starts/);
+  assert.match(bootStartText("with tg boot on", o4), /five starts in a row failed/);
+  assert.equal(lastBoot(st({ last_boot: "2026-12-21T08:00:00.000Z safe mode: mod services off after repeated unhealthy starts" }))!.tone, "warn");
 });
 
 test("the boot start in flight has not failed yet", () => {
