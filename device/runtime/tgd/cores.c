@@ -53,13 +53,20 @@ static void core_setup(tgd_core *c, const char *name, const char *mod_id, const 
     c->backoff_ms = RESTART_MIN_MS;
 }
 
+/* Safe mode (the recovery ladder's middle band, set at the boot gate) holds the mod services back
+ * for the life of this session, reloads included; the core processes, the rescue core among them,
+ * still run so a host can connect and fix the unit. */
+static int g_safe_mode;
+void cores_safe_mode(int on) { g_safe_mode = on; }
+
 void cores_setup(tgd_cores *s, const char *version_dir, const idx_t *x) {
     memset(s, 0, sizeof *s);
     core_setup(&s->c[0], "hub", NULL, TG_FILE_HUB, 1, 0, version_dir, x);
     /* the link reads the version's menu file (the apps it may start) */
     core_setup(&s->c[1], "link", NULL, TG_FILE_LINK, 0, 1, version_dir, x);
     s->n = 2;
-    for (int i = 0; i < x->nservices && s->n < TGD_CORES; i++) {
+    if (g_safe_mode && x->nservices) tgc_log('W', "tgd", "safe mode: %d mod service(s) held back", x->nservices);
+    for (int i = 0; !g_safe_mode && i < x->nservices && s->n < TGD_CORES; i++) {
         /* the hub and the link run above, with their arguments: a second copy would only fail */
         if (!strcmp(x->services[i].path, TG_FILE_HUB) || !strcmp(x->services[i].path, TG_FILE_LINK)) {
             tgc_log('W', "tgd", "%s: service %s is a core process; not started twice", x->services[i].id, x->services[i].path);

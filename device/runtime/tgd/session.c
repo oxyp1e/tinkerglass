@@ -4,7 +4,9 @@
  *
  * Boot sessions (tgd boot) additionally require: armed, no kill switch,
  * firmware build unchanged since install, bypass key not held, and fewer than
- * TG_LIMIT_BOOT_ATTEMPTS_MAX starts that never became healthy. Every check
+ * TG_LIMIT_BOOT_ATTEMPTS_MAX starts that never became healthy. From
+ * TG_LIMIT_BOOT_ATTEMPTS_SAFE of them (a platform's own limit; elsewhere equal to
+ * the max) the boot runs safe mode: no mod services. Every check
  * runs before any mod code; every "no" leaves the stock UI alone and SELinux
  * enforcing. Then the switch to permissive (selinux.c), or no session at all; the flat layout
  * (TG_FLAT) runs enforcing. A platform whose host path works in the session's own domain
@@ -730,6 +732,11 @@ static int session(int boot, int detach, int handover) {
             idx_free(&x);
             close(lock);
             return 0;
+        }
+        if (attempts >= TG_LIMIT_BOOT_ATTEMPTS_SAFE) {
+            tgc_log('W', "tgd", "boot: %ld unhealthy starts, safe mode (core processes only, mod services off)", attempts);
+            set_last_boot("safe mode: mod services off after repeated unhealthy starts");
+            cores_safe_mode(1);
         }
         boot_attempts = attempts;
         if (tgc_write_long_fixed(p, attempts + 1) < 0) {

@@ -65,12 +65,16 @@ test("the device code gets the O4's values compile-time; the Goggles 3 header st
   assert.match(o4, /^#define TG_SESSION_DOMAIN_ACCESS 1$/m);
   assert.match(o4, /^#define TG_BYPASS_KEY_CODE 200$/m);
   assert.match(o4, /^#define TG_SELINUX_STATE \{ 0x11c5998u \}$/m);
+  assert.match(o4, /^#define TG_LIMIT_BOOT_ATTEMPTS_SAFE 3$/m);
+  assert.match(o4, /^#define TG_LIMIT_BOOT_ATTEMPTS_MAX 5$/m);
   assert.match(o4, /^#define TG_INSTALL_DOMAIN_SERVER 1$/m);
   assert.match(o4, /^#define TG_REMOUNT_COMMAND "\/system\/bin\/mount"$/m);
   assert.equal(/^#define TG_NO_PERSISTENT_INSTALL 1$/m.test(o4), !firmwareInfo(null, "za530").persistentInstall);
   for (const h of [g3, n3]) {
     assert.doesNotMatch(h, /TG_HEADLESS|TG_SESSION_DOMAIN_ACCESS|TG_INSTALL_DOMAIN_SERVER|TG_REMOUNT_COMMAND|TG_NO_PERSISTENT_INSTALL/);
     assert.match(h, /^#define TG_BYPASS_KEY_CODE 158$/m);
+    assert.match(h, /^#define TG_LIMIT_BOOT_ATTEMPTS_SAFE 2$/m);
+    assert.match(h, /^#define TG_LIMIT_BOOT_ATTEMPTS_MAX 2$/m);
   }
   assert.doesNotMatch(o4, /TG_FLAT/);
 });

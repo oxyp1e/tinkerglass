@@ -86,6 +86,7 @@ typedef struct tgd_core {
 #define TGD_CORES (2 + IDX_MAX_SERVICES)
 typedef struct tgd_cores { tgd_core c[TGD_CORES]; int n; } tgd_cores;
 void cores_setup(tgd_cores *s, const char *version_dir, const idx_t *x);
+void cores_safe_mode(int on);   /* hold the mod services back in every later cores_setup */
 void cores_poll(tgd_cores *s);    /* start when due, notice a death (never blocks) */
 void cores_term(tgd_cores *s);    /* SIGTERM, no more restarts (never blocks) */
 void cores_term_link(tgd_cores *s);  /* the link only: before the menu's apps are stopped */

@@ -153,6 +153,7 @@
     "health_check_s": 35,
     "ui_settle_s": 15,
     "boot_attempts_max": 2,
+    "boot_attempts_safe": 2,
     "boot_block_max": 4096,
     "boot_tags_max": 256,
     "crash_window_s": 120,
