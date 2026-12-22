@@ -62,8 +62,9 @@ test("the device code gets the O4's values compile-time; the Goggles 3 header st
   assert.match(o4, /^#define TG_BYPASS_KEY_CODE 200$/m);
   assert.match(o4, /^#define TG_SELINUX_STATE \{ 0x11c5998u \}$/m);
   assert.match(o4, /^#define TG_INSTALL_DOMAIN_SERVER 1$/m);
+  assert.match(o4, /^#define TG_REMOUNT_COMMAND "\/system\/bin\/mount"$/m);
   for (const h of [g3, n3]) {
-    assert.doesNotMatch(h, /TG_HEADLESS|TG_SESSION_DOMAIN_ACCESS|TG_INSTALL_DOMAIN_SERVER/);
+    assert.doesNotMatch(h, /TG_HEADLESS|TG_SESSION_DOMAIN_ACCESS|TG_INSTALL_DOMAIN_SERVER|TG_REMOUNT_COMMAND/);
     assert.match(h, /^#define TG_BYPASS_KEY_CODE 158$/m);
   }
   assert.doesNotMatch(o4, /TG_FLAT/);

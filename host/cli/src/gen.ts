@@ -22,6 +22,7 @@ interface PlatformContract {
   bypass_key_code?: number;
   session_access?: string;
   install_domain?: string;
+  remount_command?: string;
   limits?: Record<string, number>;
   install_flat?: { vendor_prefix: string; loader: string; boot_rc: string; data_current: string };
 }
@@ -118,6 +119,9 @@ export function genHeader(platform: string = targetPlatform()): string {
       "#define TG_INSTALL_DOMAIN_SERVER 1", "");
   else if (own?.install_domain !== undefined && own.install_domain !== "session")
     throw new Error(`contract firmware ${platform}: unknown install_domain ${own.install_domain}`);
+  if (own?.remount_command)
+    L.push("/* the bare remount syscall is refused here (remount_command): tgd falls back to the stock program */",
+      `#define TG_REMOUNT_COMMAND ${str(own.remount_command)}`, "");
   L.push(`#define TG_SCREEN_W ${device.screen.w}`);
   L.push(`#define TG_SCREEN_H ${device.screen.h}`);
   L.push("");

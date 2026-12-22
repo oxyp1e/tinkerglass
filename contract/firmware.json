@@ -87,6 +87,8 @@
       "session_access": "domain",
       "$comment_install_domain": "server: the tgd commands that write /vendor (commit, a RAM commit too since it remounts /vendor once to create its mount point, settle, revert, rollback, uninstall) run in the host's server's own domain, the root ADB shell's su, and only over ADB (TG_INSTALL_DOMAIN_SERVER). The /vendor remount is allowed to su and denied to dji_services on 01.00.0400 (measured on the earlier structure, where the install commit ran in su); in this structure it is host-tested only (docs/safety.md). Every other command still runs in init.session_domain.",
       "install_domain": "server",
+      "$comment_remount_command": "The bare MS_REMOUNT syscall is refused on this unit's seclabel /vendor (EACCES, measured on 01.00.0400 on the earlier structure, where the stock program remounted it); tgd falls back to the stock mount program with -o remount (TG_REMOUNT_COMMAND) and checks that the read-only flag changed. The fallback is device code only: the za530 build compiles it, no host test runs it (docs/safety.md).",
+      "remount_command": "/system/bin/mount",
       "selinux_state": ["0x11c5998"],
       "$comment_adb": "No WMS ADB command and no engpc handshake. Session ADB goes through dji_blackbox (0x1d) 19/31, which runs \"busybox df | grep <string>\" via system() as uid 0; only sender 0x0a is answered. adb_unlock: the unit is recognised by its USB product name or its 1 Hz DUML beacon, read-only probes must answer before anything is written, then one script in /data/dji retoggles sys.usb.config with adb. It is never hooked into boot; a power cycle restores the stock USB composition. Verified on 01.00.0400 (build 29696) with the same frames and commands.",
       "adb_cmd_id": null,
