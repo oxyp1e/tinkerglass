@@ -4,7 +4,7 @@
 // Run: pnpm test (or tsx --test host/core/test/airadb.test.ts).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { airUnlock, beaconDevice, crcFrames, AIR_RC } from "../src/airadb.ts";
+import { airBeacon, airUnlock, beaconDevice, crcFrames, AIR_RC } from "../src/airadb.ts";
 import { blackboxConfig, firmwareInfo } from "../src/contract.ts";
 import { frame } from "../src/duml.ts";
 import { parseDumlFrames, parseDumlFrames as parseFrames, type DumlFrame } from "../src/blackbox.ts";
@@ -70,6 +70,11 @@ describe("airadb: frame helpers", () => {
     const torn = crcFrames(good.subarray(0, good.length - 2));
     assert.equal(torn.frames.length, 0);
     assert.equal(torn.tail.length, good.length - 2, "the incomplete frame is kept for the next read");
+  });
+
+  test("airBeacon finds the air unit's beacon in a handshake reply, and nothing in other bytes", () => {
+    assert.deepEqual(airBeacon(new Uint8Array([0x00, 0x55, ...beacon("ZA530-9"), ...reply(AIR_RC.OK)])), { platform: "za530", device: "ZA530-9" });
+    assert.equal(airBeacon(new TextEncoder().encode("<dji><device>wm170</device></dji>")), null);
   });
 
   test("beaconDevice matches only the configured identity frame", () => {

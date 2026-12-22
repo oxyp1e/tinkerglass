@@ -10,7 +10,7 @@
 import { blackboxServiceFrame } from "./duml.ts";
 import { parseDumlFrames, type DumlFrame } from "./blackbox.ts";
 import { crc16, crc8 } from "./duml.ts";
-import type { AdbUnlockConfig, BlackboxConfig } from "./contract.ts";
+import { beaconPlatforms, type AdbUnlockConfig, type BlackboxConfig } from "./contract.ts";
 import { sleep } from "./device.ts";
 
 /** dji_blackbox reply status bytes (the reply's LAST payload byte is system()'s rc on an air unit;
@@ -62,6 +62,17 @@ export function beaconDevice(f: DumlFrame, beacon: AdbUnlockConfig["beacon"]): s
   const text = Array.from(f.payload, (b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : "\0")).join("");
   const id = text.split("\0")[0]?.trim() ?? "";
   return new RegExp(`^${beacon.prefix}`, "i").test(id) ? id : null;
+}
+
+/** The air unit whose beacon is in these bytes (a handshake's reply), or null. */
+export function airBeacon(raw: Uint8Array): { platform: string; device: string } | null {
+  const { frames } = crcFrames(raw);
+  for (const { platform, beacon } of beaconPlatforms())
+    for (const f of frames) {
+      const device = beaconDevice(f, beacon);
+      if (device) return { platform, device };
+    }
+  return null;
 }
 
 /** The reply's rc for an injected command: a frame addressed back to the sender with the same
@@ -155,7 +166,7 @@ export async function airUnlock(
     for (const probe of u.probes) {
       const rc = await inject(dev, epOut, reader, cfg, u, seq, probe.command);
       log(`  ${probe.label}: ${airRcVerdict(rc)}`);
-      // #11: a required probe that times out (null) aborts too — never write on an unproven state
+      // a required probe that times out (null) aborts too: nothing is written on an unproven state
       if (probe.required && rc !== AIR_RC.OK)
         throw new Error(`the recon probe "${probe.label}" failed (${airRcVerdict(rc)}) — wrong build or no handler on this firmware; nothing was written`);
     }
@@ -176,8 +187,9 @@ export async function airUnlock(
     } catch (e) { threw = e; }   // the gadget teardown rejects the transfer — the expected outcome
     if (runRc === AIR_RC.EXPORTER_BUSY)
       throw new Error("the exporter stayed busy — the script was NOT run; wait a few seconds and retry");
-    // #12: require evidence the run took — the pipe must have dropped (gadget re-composed). A clean
-    // rc while the reader is still alive means the switch did not happen; propagate a real error.
+    // An rc while the pipe is still up means the switch did not happen, and so does a real error.
+    // No reply at all counts as success, as on the hardware-validated procedure: the caller then
+    // waits for ADB to come up and reports it if it does not.
     if (runRc !== null && reader.alive)
       throw new Error(`unexpected rc (${airRcVerdict(runRc)}) from the run step — inspect the air unit before retrying`);
     if (threw && reader.alive) throw threw;

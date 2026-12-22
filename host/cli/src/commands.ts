@@ -1128,7 +1128,7 @@ program.command("adb").description("enable root ADB over USB (DUML)")
       try { await connectDevice(ser, res.alreadyEnabled ? undefined : res.firmware.platform); up = true; } catch (e) { last = e as Error; await sleep(1000); }
     }
     if (!up) throw new Error(`ADB did not come up${last ? `: ${last.message}` : " (adb devices)"}`);
-    out(res.alreadyEnabled ? "ADB already enabled" : `ADB enabled; firmware ${res.firmware.version}`, { ok: true, ...res });
+    out(res.alreadyEnabled ? "ADB already enabled" : `ADB enabled; ${res.firmware.version ? `firmware ${res.firmware.version}` : platformName(res.firmware.platform)}`, { ok: true, ...res });
     return 0;
   }));
 
