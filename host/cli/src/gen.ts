@@ -24,6 +24,7 @@ interface PlatformContract {
   install_domain?: string;
   remount_command?: string;
   persistent_install?: boolean;
+  usb_mode?: boolean;
   boot_trigger?: string;
   boot_stanza?: string;
   limits?: Record<string, number>;
@@ -131,6 +132,9 @@ export function genHeader(platform: string = targetPlatform()): string {
       " * must never plant or keep a /cache boot trigger, whatever a leftover armed flag says (boot.c); tgd arm",
       " * refuses and tgd boot starts no session (tgd.c, session.c) */",
       "#define TG_NO_PERSISTENT_INSTALL 1", "");
+  if (own?.usb_mode === false)
+    L.push("/* no tinkerglass USB mode here (usb_mode false): tgd leaves it off at boot unless `tgd usb on` set it */",
+      "#define TG_USB_MODE_DEFAULT_OFF 1", "");
   if (own?.boot_trigger === "vendor_init_stanza") {
     if (!own.boot_stanza) throw new Error(`contract firmware ${platform}: boot_trigger vendor_init_stanza needs boot_stanza`);
     L.push("/* boot start is a permanent /vendor init stanza (boot_trigger): the armed flag alone gates it, no /cache trigger;",

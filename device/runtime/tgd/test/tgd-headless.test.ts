@@ -45,6 +45,17 @@ describe("headless session (za530)", () => {
     assert.doesNotMatch(ctl(r), /dji_glasses/, "stop never starts or stops the stock UI");
   });
 
+  test("the USB mode is off at boot unless set on (usb_mode false)", () => {
+    const r = makeRoot();
+    assert.equal(tgd(r, "commit", stage(r, { link: FAKE_LINK })).ok, true);
+    assert.match(String(tgd(r, "status").usb), /^off at boot start/);
+    assert.equal(tgd(r, "usb", "on").ok, true);
+    assert.equal(read(r, "data/tinkerglass/state/usb_mode"), "on\n", "on is written: no file means off here");
+    assert.match(String(tgd(r, "status").usb), /^on at boot start/);
+    assert.equal(tgd(r, "usb", "off").ok, true);
+    assert.match(String(tgd(r, "status").usb), /^off at boot start/);
+  });
+
   // without a persistent install (persistent_install false) the O4 has no boot start at all
   const noBootStart = !firmwareInfo(null, "za530").persistentInstall;
 
