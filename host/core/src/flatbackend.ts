@@ -54,7 +54,7 @@ async function launch(c: Conn, fw: FirmwareInfo, run: ServiceRunner, o: SessionO
   return { ok: isHealthy(s), status: s };
 }
 
-const PARTS = { ram: false, usbMode: false, rollback: false } as const;
+const PARTS = { ram: false, usbMode: false, rollback: false, persistent: true } as const;
 
 /** Turns start at power-on on or off; no step in between opens anything (install.ts, setBootMode). */
 async function arm(c: Conn, fw: FirmwareInfo, run: ServiceRunner, on: boolean): Promise<string> {

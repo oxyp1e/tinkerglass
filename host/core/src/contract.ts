@@ -56,6 +56,9 @@ interface PlatformFirmware {
   headless?: boolean;
   /** false: no tinkerglass USB mode on this platform (default true) */
   usb_mode?: boolean;
+  /** false: no persistent install on this platform, so no boot start, rollback or uninstall either;
+   *  RAM sessions only (default true) */
+  persistent_install?: boolean;
   /** evdev code of the key held at power-on for a stock boot, when not device.json's bypass_key */
   bypass_key_code?: number;
   session_access?: SessionAccess;
@@ -137,6 +140,8 @@ export interface FirmwareInfo {
   headless: boolean;
   /** whether the platform has the tinkerglass USB mode (contract usb_mode, default true) */
   usbMode: boolean;
+  /** whether the platform takes a persistent install (contract persistent_install, default true) */
+  persistentInstall: boolean;
   sessionAccess: SessionAccess;
   /** the dji_blackbox ADB unlock of a platform without a handshake (O4 Air Unit), else null */
   adbUnlock: AdbUnlockConfig | null;
@@ -170,6 +175,7 @@ export function firmwareInfo(version: string | null, platform: string = targetPl
     bootStartNote: e ? e.boot_start_note : "untested firmware",
     headless: p?.headless === true,
     usbMode: p?.usb_mode !== false,
+    persistentInstall: p?.persistent_install !== false,
     sessionAccess: p?.session_access ?? "permissive",
     adbUnlock: p?.adb_unlock ?? null,
   };
