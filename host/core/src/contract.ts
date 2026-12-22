@@ -48,7 +48,8 @@ export type SessionAccess = "permissive" | "domain";
 
 interface PlatformFirmware {
   name?: string;
-  latest: string | null;
+  /** omitted where the pinned entries alone say what is supported (O4 Air Unit) */
+  latest?: string | null;
   install?: string;
   install_flat?: FlatInstallConfig;
   /** no screen and no stock UI: the session runs core processes and services only */
@@ -119,7 +120,7 @@ export interface FirmwareInfo {
   platform: string;              // DJI internal platform id, e.g. "zv902", "zv300"
   version: string | null;        // formal version from the DUML handshake, e.g. "01.00.1600"
   status: FirmwareStatus;
-  latest: string | null;         // latest supported formal version on this platform (null when none yet)
+  latest: string | null;         // newest supported formal version on this platform (null when none yet)
   adbCmdId: number | null;
   scanCmdIds: number[];
   /** dji_blackbox ADB command config when the platform has one (zv300), else null */
@@ -141,6 +142,15 @@ export interface FirmwareInfo {
   adbUnlock: AdbUnlockConfig | null;
 }
 
+/** The contract's latest, else the newest pinned entry marked supported: a platform without a
+ *  latest key is decided by its pinned entries alone. */
+function newestSupported(p: PlatformFirmware | undefined): string | null {
+  if (!p) return null;
+  if (p.latest !== undefined) return p.latest;
+  const supported = Object.keys(p.firmware).filter((v) => p.firmware[v].status === "supported");
+  return supported.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1) ?? null;
+}
+
 export function firmwareInfo(version: string | null, platform: string = targetPlatform()): FirmwareInfo {
   const p = platforms[platform];
   const e = version ? p?.firmware[version] : undefined;
@@ -148,7 +158,7 @@ export function firmwareInfo(version: string | null, platform: string = targetPl
     platform,
     version,
     status: e ? (e.status === "supported" ? "supported" : "untested") : "unknown",
-    latest: p?.latest ?? null,
+    latest: newestSupported(p),
     adbCmdId: p?.adb_cmd_id ?? null,
     scanCmdIds: p?.scan_cmd_ids ?? [],
     blackbox: p?.blackbox ?? null,

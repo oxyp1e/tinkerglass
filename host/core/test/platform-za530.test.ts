@@ -6,6 +6,7 @@ import { genHeader } from "../../cli/src/gen.ts";
 import type { Bundle, BundleMod } from "../src/bundle.ts";
 import { beaconPlatforms, detectPlatform, firmware, firmwareFromBuild, firmwareInfo, KNOWN_PLATFORMS, platformFromUsbProduct } from "../src/contract.ts";
 import { validateManifest } from "../src/mod/manifest.ts";
+import { stayedEnforcing } from "../src/selinux.ts";
 import { defaultSelection, resolveSelection } from "../src/plan.ts";
 
 const core = (id: string, platforms?: string[]): BundleMod => ({
@@ -28,7 +29,10 @@ test("za530 is a platform of its own with pinned firmware entries only", () => {
   for (const key of ["firmware", "latest", "selinux_state", "adb_cmd_id"]) assert.equal(top[key], undefined, `no top-level ${key}`);
   const fw = firmwareInfo("01.00.0400", "za530");
   assert.equal(fw.status, "supported");
-  assert.equal(fw.latest, "01.00.0400");
+  assert.equal((firmware.platforms as Record<string, object>).za530.hasOwnProperty("latest"), false, "no latest: the pinned entries decide");
+  assert.equal(fw.latest, "01.00.0400", "the newest supported pinned entry");
+  // what a host says about another firmware names that entry, not a placeholder
+  assert.match(stayedEnforcing(firmwareInfo("01.00.0300", "za530")), /tested on firmware 01\.00\.0400:/);
   assert.equal(fw.bootStart, false, "boot start is not validated on the air unit");
   assert.equal(firmwareFromBuild("10.00.17.07", "za530"), "01.00.0400");
   // nothing verified on one model applies to another

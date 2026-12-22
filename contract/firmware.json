@@ -77,7 +77,6 @@
     },
     "za530": {
       "name": "DJI O4 Air Unit",
-      "latest": "01.00.0400",
       "$comment_headless": "An air unit: no screen, no menu, no dji_glasses. headless: tgd runs the session's core processes and services only (TG_HEADLESS in its contract header); core mods list the platforms they run on. bypass_key_code: the key held at power-on for a stock boot, the gpio-keys modempair_key (BIND), read on 01.00.0400.",
       "headless": true,
       "bypass_key_code": 200,

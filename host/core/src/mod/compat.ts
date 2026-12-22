@@ -42,7 +42,7 @@ export interface CompatProfile {
 }
 
 interface PlatformFirmwareContract {
-  latest: string | null;
+  latest?: string | null;
   install?: string;
   install_flat?: FlatInstallConfig;
   firmware: Record<string, unknown>;
@@ -59,7 +59,8 @@ const N3_FLAT: FlatInstallConfig = n3Flat;
 function platformFirmware(platform: string): string {
   const p = platforms[platform];
   if (!p) throw new Error(`unknown platform ${JSON.stringify(platform)}`);
-  if (p.latest) return p.latest;
+  const newest = firmwareInfo(null, platform).latest;
+  if (newest) return newest;
   const versions = Object.keys(p.firmware);
   if (!versions.length) throw new Error(`contract/firmware.json has no firmware for ${platform}`);
   return versions[versions.length - 1];
