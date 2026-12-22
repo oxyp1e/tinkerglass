@@ -73,13 +73,20 @@ static int run_mount(const char *mountpoint, int rw) {
 
 int plat_remount(const char *mountpoint, int rw) {
     unsigned long flags = MS_REMOUNT | (rw ? 0 : MS_RDONLY);
-    if (mount(NULL, mountpoint, NULL, flags, NULL) == 0) return 0;
+    if (mount(NULL, mountpoint, NULL, flags, NULL) == 0) {
+        tgc_log('I', "tgd", "remounted %s %s by the syscall", mountpoint, rw ? "rw" : "ro");
+        return 0;
+    }
 #ifdef TG_REMOUNT_COMMAND
     /* The bare syscall passes no options, and a seclabel mount under a strict policy refuses that
      * (the O4's /vendor: EACCES, also to a domain allowed to remount); the stock program reapplies
      * the mount's options. Its exit status alone is not trusted: the flag must have changed. */
     int se = errno;
-    if (run_mount(mountpoint, rw) == 0 && plat_is_ro(mountpoint) == (rw ? 0 : 1)) return 0;
+    if (run_mount(mountpoint, rw) == 0 && plat_is_ro(mountpoint) == (rw ? 0 : 1)) {
+        tgc_log('I', "tgd", "remounted %s %s by %s (the syscall: %s)", mountpoint, rw ? "rw" : "ro",
+                TG_REMOUNT_COMMAND, strerror(se));
+        return 0;
+    }
     errno = se;
 #endif
     tgc_log('E', "tgd", "remount %s %s failed: %s", mountpoint, rw ? "rw" : "ro", strerror(errno));

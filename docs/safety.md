@@ -166,8 +166,9 @@ the earlier structure the install commit ran in `su` and remounted through
 `/system/bin/mount -o remount` (one unit, the bench, 2026-12-18). Here core.link runs commit,
 settle, revert, rollback and uninstall in its own `su` domain, over ADB only (`install_domain`),
 including the commit of a RAM install, which remounts `/vendor` once to create its mount point, and
-`tgd` falls back to the stock program where the syscall fails (`remount_command`). Both are
-**host-tested only** in this structure, the fallback only build-checked.
+`tgd` falls back to the stock program where the syscall fails (`remount_command`); the log names
+which of the two remounted. Both are **host-tested only** in this structure, the fallback only
+build-checked.
 Sessions run from RAM only: a persistent `/vendor` install from `dji_services` is not established
 on this unit, and neither it nor boot start is part of this support. The contract says so
 (`persistent_install: false`), and `tg` and the app refuse an install to `/vendor`, boot start,
