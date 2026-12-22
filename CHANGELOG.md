@@ -17,17 +17,23 @@ Newest first.
   `tg dev build --platform=za530` and never part of a release. The air unit
   has no screen: `tgd` runs a **headless session** that supervises the core processes and declared
   services only and is healthy while every one of them runs. Its host control server
-  (`tinkerglass_link --socket`) and every `tgd` command work in the `dji_services` **domain** while
+  (`tinkerglass_link --socket`) and its `tgd` commands work in the `dji_services` **domain** while
   SELinux stays enforcing, rather than switching the system permissive; the enforce byte at the
-  unit's `selinux_state` address is flipped only when a domain transition is refused. Root ADB is
+  unit's `selinux_state` address is flipped only when a domain transition is refused. The `tgd`
+  commands that write `/vendor` (commit, a RAM install's included, settle, revert, rollback,
+  uninstall) run in the server's own `su` domain over ADB instead, since `dji_services` may not
+  remount `/vendor` there, and `tgd` remounts with the stock `mount` program where the bare syscall
+  is refused. Root ADB is
   enabled over `dji_blackbox`: the host identifies the unit by its USB product name, or else by its
   1 Hz DUML beacon, gates on read-only recon probes, and stages and runs an inert `boot-adb.sh`. The
   values that differ for the air unit live in `contract/firmware.json` `platforms.za530` (headless,
-  bypass key, session access, no tinkerglass USB mode, no persistent install); the Goggles 3 and N3
+  bypass key, session access, the `/vendor` writers' domain and remount program, no tinkerglass USB
+  mode, no persistent install); the Goggles 3 and N3
   behaviour is unchanged.
   The ADB unlock and the SELinux procedure were validated on hardware on the earlier project
   structure; core.link's own domain entry and the headless session are new here and
-  **host-tested only** (see [docs/safety.md](docs/safety.md)). Sessions run from RAM only: a
+  **host-tested only**, and so are the `/vendor` writers in `su` and the `mount` fallback, fixes
+  found on hardware on the earlier structure (see [docs/safety.md](docs/safety.md)). Sessions run from RAM only: a
   persistent `/vendor` install and boot start on the air unit are not part of this support: `tg` and
   the app refuse them, rollback and uninstall there before anything reaches the unit.
 - Mods and `tgd` can declare a long-running **service** (`service { run }` in `mod.json`): `tgd`
