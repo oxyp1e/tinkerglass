@@ -341,7 +341,7 @@
         endsTry={!!preview.snapshot?.ram}
       />
       <div class="row">
-        {#if !preview.localBuild}<button
+        {#if !preview.localBuild && app.backend.persistent}<button
             class:primary={!preview.downgrade}
             class:danger={!!preview.downgrade}
             onclick={() => apply(false)}

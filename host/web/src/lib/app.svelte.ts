@@ -18,7 +18,7 @@ import { platformName, detectPlatform, device, firmwareFromBuild, firmwareInfo, 
 import { sleep } from "#core/device.ts";
 import type { GitHubRelease } from "#core/github-mod.ts";
 import { isHealthy, suspect, type TgdStatus } from "#core/tgd.ts";
-import { backendOf, type HostOpts, type ServiceChannel } from "#core/backend.ts";
+import { backendOf, requirePart, type HostOpts, type ServiceChannel } from "#core/backend.ts";
 import { canSwitch, enterUsbMode, maybeEnterUsbMode, type SessionOpts, type SessionResult } from "#core/install.ts";
 import { StaysEnforcing } from "#core/selinux.ts";
 import { connectAdb, serverOf } from "#core/adblink.ts";
@@ -1073,6 +1073,15 @@ class App {
       throw new Error("local mods changed; preview the plan again");
   }
 
+  /** `fn` where `needed` is false or the goggles take a persistent install; else it refuses, naming
+   *  them, before anything reaches them (a persistent install ends a running try first). */
+  private persistentOnly(needed: boolean, what: string, fn: () => Promise<void>): () => Promise<void> {
+    return async () => {
+      if (needed) requirePart(this.fw, "persistent", what);
+      await fn();
+    };
+  }
+
   /** Install (or update) the mods and start them. Boot start stays as it is: an armed one
    *  stays armed; it is never switched on here (that is its own switch on the overview).
    *  `ram`: a try, gone after the goggles restart. */
@@ -1081,7 +1090,7 @@ class App {
     // over the USB link when the running session switches to the new version in place (its
     // supervisor hands over to a new tgd itself); else ADB with the page's server
     const overLink = canSwitch(this.status, opts.ram);
-    return this.guard(opts.ram ? "Trying" : opts.downgrade ? "Downgrading" : update ? "Updating" : "Installing", () => this.changing(overLink, async (g0) => {
+    return this.guard(opts.ram ? "Trying" : opts.downgrade ? "Downgrading" : update ? "Updating" : "Installing", this.persistentOnly(!opts.ram, "a persistent install", () => this.changing(overLink, async (g0) => {
       const fw = this.fw ?? firmwareInfo(null);
       if (fw.status !== "supported" && !this.fwAccepted && !(await this.askFirmware(fw, "install"))) return;
       let snapshot = await this.previewSnapshot(g0);
@@ -1176,7 +1185,7 @@ class App {
         if (!this.status) await this.refresh().catch(() => {});
         this.screen = this.status?.installed ? "overview" : "install";
       }
-    }));
+    })));
   };
 
   /** After the goggles reloaded their UI themselves (a setting that is not live): wait until a
@@ -1276,6 +1285,7 @@ class App {
   };
 
   private bootStartNow = (on: boolean) => this.guard(on ? "Turning on start at power-on" : "Turning off start at power-on", async () => {
+    requirePart(this.fw, "persistent", "start at power-on");
     // an install from before boot.rc was always installed: reinstall once, then arm
     if (on && !this.status?.boot_start_installed) {
       if (this.status?.mods?.some((mod) => mod.kind !== "core")) {
@@ -1315,19 +1325,19 @@ class App {
 
   /** The kill switch: "never" stops a running session (over the USB link the link ends with
    *  it); off lifts it and starts the mods. */
-  safeMode = (on: boolean) => this.guard(on ? "Pausing mods" : "Resuming mods", () => this.changing(on, async (g) => {
+  safeMode = (on: boolean) => this.guard(on ? "Pausing mods" : "Resuming mods", this.persistentOnly(true, "the kill switch", () => this.changing(on, async (g) => {
     this.log(await this.backend.setBootMode(g, on ? "never" : this.status?.armed ? "on" : "off", this.session()));
     if (!on) await this.watched("restart", "Starting the mods", () => this.backend.start(g, this.session()));
     else {
       if (this.status?.session.running) this.ended = true;
       if (!g.link.lost) this.status = await g.status();
     }
-  }));
+  })));
 
-  remove = (purge: boolean) => this.guard("Uninstalling", () => this.changing(true, async (g) => {
+  remove = (purge: boolean) => this.guard("Uninstalling", this.persistentOnly(true, "an uninstall", () => this.changing(true, async (g) => {
     this.status = (await this.backend.uninstall(g, purge, this.session())).status;
     this.screen = "install";
-  }));
+  })));
 
   /** The support report as JSON: every log the goggles keep, whole (through the control
    *  protocol, either transport), this page's own log and the browser and OS. Without a way to

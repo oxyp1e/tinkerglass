@@ -277,6 +277,7 @@ async function marketplaceCmd(r: Run<MarketOpts>, apply: boolean): Promise<numbe
     return withGoggles(r, async ({ g, firmware: fwOf, o }) => {
     const cur = await g.status();
     const firmware = fwOf(cur);
+    if (!temporary) requirePart(firmware, "persistent", "a persistent install");
     const snapshot = await readInstalledMods(g);
     if (snapshot?.ram && !temporary) throw new Error("end the temporary install before previewing a persistent marketplace install");
     const readExact = (source: ModSource, identity: ModReleaseIdentity) =>
@@ -509,7 +510,7 @@ async function installCmd(r: Run<InstallOpts>, target: "vendor" | "ram"): Promis
   return withGoggles(r, async ({ g, firmware: fwOf, o }) => {
   const cur = await g.status();
   const fw = fwOf(cur), backend = backendOf(fw);
-  if (target === "ram") requirePart(fw, "ram", "a temporary install");
+  requirePart(fw, target === "ram" ? "ram" : "persistent", target === "ram" ? "a temporary install" : "a persistent install");
   const bundle = await loadBundle(r, fw.platform, hasLocalMods, localNames);
   if (fw.status !== "supported") out(`warning: firmware ${fw.version ?? "unknown"} is ${fw.status}${fw.latest ? `; only ${fw.latest} is supported` : ` on ${fw.platform}`}`);
   const readInstalled = () => readInstalledMods(g);
@@ -636,6 +637,7 @@ deviceOptions(program.command("uninstall").description("remove tinkerglass from 
   .action(act<DeviceOpts & { purge?: boolean }>(async (r) => {
     const { left } = await withGoggles(r, async ({ g, firmware, o }) => {
       const fw = firmware(await g.status());
+      requirePart(fw, "persistent", "tg uninstall");
       return backendOf(fw).uninstall(g, !!r.opts.purge, { ...o(r.out), service: serviceChannel(r, fw) });
     });
     r.out(left ? `removed; ${left} old version(s) were still in use and stay on /vendor. To delete now: restart the goggles, then run tg uninstall again.` : "removed", { ok: true, left });
@@ -703,6 +705,7 @@ deviceOptions(program.command("boot").description("start at power-on: on = at ev
     const mode = r.args[0] as BootMode;
     return withGoggles(r, async ({ g, firmware, o }) => {
     const s = await g.status().catch(() => null), fw = firmware(s);
+    requirePart(fw, "persistent", "start at power-on");
     if (mode === "on" && s?.ram) throw new Error("a temporary install is running: tg dev push --undo (or restart the goggles) first, then tg boot on");
     const res = { ok: true, message: await backendOf(fw).setBootMode(g, mode, { ...o(r.out), service: serviceChannel(r, fw) }) };
     if (mode === "on") await usbIfWanted(g, o(r.out));

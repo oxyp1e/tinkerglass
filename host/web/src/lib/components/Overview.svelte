@@ -158,7 +158,7 @@
         <span class="chip warn" title="This update changed the USB layout; the goggles still run the previous USB rules until they restart."><Icon name="alert" size={15} /> Restart the goggles once to use the new USB mode</span>
       {/if}
     </div>
-    <BootStart />
+    {#if app.backend.persistent}<BootStart />{/if}
   </div>
 
   {#if app.progress && app.op && (app.op.kind === "restart" || app.op.kind === "save")}<Working compact />{/if}
@@ -200,12 +200,12 @@
       {#if installedMods.length}{:else if IS_DEV}
         <span>Try runs this version until the goggles restart; the installed version comes back afterwards. A persistent update replaces the installed version{app.bootState === "on" ? " and keeps start at power-on" : ""}.</span>
         <div class="row">
-          <button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Update permanently</button>
+          {#if app.backend.persistent}<button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Update permanently</button>{/if}
           {#if app.backend.ram}<button onclick={() => update(true)} disabled={!!app.busy}><Icon name="play" size={18} /> Try until restart</button>{/if}
         </div>
       {:else}
         <span>Everything is installed anew, as one piece. Your settings{app.bootState === "on" ? " and start at power-on" : ""} stay as they are.</span>
-        <div><button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Update</button></div>
+        {#if app.backend.persistent}<div><button class="primary" onclick={() => update(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Update</button></div>{/if}
       {/if}
     </div>
   {/if}
@@ -227,7 +227,7 @@
           <button class="danger" onclick={() => downgrade(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Review downgrade</button>
         {:else}
           {#if app.backend.ram}<button onclick={() => downgrade(true)} disabled={!!app.busy}><Icon name="play" size={18} /> Try until restart</button>{/if}
-          <button class="danger" onclick={() => downgrade(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Downgrade permanently</button>
+          {#if app.backend.persistent}<button class="danger" onclick={() => downgrade(false)} disabled={!!app.busy}><Icon name="download" size={18} /> Downgrade permanently</button>{/if}
         {/if}
       </div>
     </div>
@@ -297,7 +297,7 @@
       </div>
       {#if app.devMode}<Developer />{/if}
       <SystemStats {info} />
-      <div class="card danger-zone">
+      {#if app.backend.persistent}<div class="card danger-zone">
         <h3>Uninstall</h3>
         <p class="muted small">Removes tinkerglass from the goggles and brings back their normal menu. Settings and pictures stay unless you remove them too.</p>
         {#if !confirmRemove}
@@ -309,7 +309,7 @@
             <button class="ghost" onclick={() => (confirmRemove = false)}>Cancel</button>
           </div>
         {/if}
-      </div>
+      </div>{/if}
     </div>
   {/if}
 </div>
