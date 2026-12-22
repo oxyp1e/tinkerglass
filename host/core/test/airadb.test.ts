@@ -72,6 +72,13 @@ describe("airadb: frame helpers", () => {
     assert.equal(torn.tail.length, good.length - 2, "the incomplete frame is kept for the next read");
   });
 
+  test("crcFrames skips a stray header whose length field would hold back the frames behind it", () => {
+    const good = reply(AIR_RC.OK);
+    const r = crcFrames(new Uint8Array([0x55, 0xff, 0x03, 0x00, ...good]));
+    assert.equal(r.frames.length, 1, "the valid frame after the stray 0x55 is parsed at once");
+    assert.equal(r.tail.length, 0);
+  });
+
   test("airBeacon finds the air unit's beacon in a handshake reply, and nothing in other bytes", () => {
     assert.deepEqual(airBeacon(new Uint8Array([0x00, 0x55, ...beacon("ZA530-9"), ...reply(AIR_RC.OK)])), { platform: "za530", device: "ZA530-9" });
     assert.equal(airBeacon(new TextEncoder().encode("<dji><device>wm170</device></dji>")), null);

@@ -43,13 +43,14 @@ export function crcFrames(blob: Uint8Array): { frames: DumlFrame[]; tail: Uint8A
   const good: Uint8Array[] = [];
   while (i + 4 <= blob.length) {
     if (blob[i] !== 0x55) { i++; continue; }
+    // a stray 0x55 (a read that started mid-frame) fails the header crc8 and is skipped at once,
+    // so its length field cannot hold back the frames behind it
+    if (crc8(blob.subarray(i, i + 3)) !== blob[i + 3]) { i++; continue; }
     const len = blob[i + 1] | ((blob[i + 2] & 0x03) << 8);
     if (len < 13) { i++; continue; }
     if (i + len > blob.length) break;   // an incomplete frame: keep it for the next read
     const f = blob.subarray(i, i + len);
-    const okHeader = crc8(f.subarray(0, 3)) === f[3];
-    const okBody = crc16(f.subarray(0, len - 2)) === (f[len - 2] | (f[len - 1] << 8));
-    if (okHeader && okBody) { whole.push(i); good.push(f); i += len; } else { i++; }
+    if (crc16(f.subarray(0, len - 2)) === (f[len - 2] | (f[len - 1] << 8))) { whole.push(i); good.push(f); i += len; } else { i++; }
   }
   const tailStart = whole.length ? whole[whole.length - 1] + good[good.length - 1].length : i;
   return { frames: good.flatMap((g) => parseDumlFrames(g)), tail: Uint8Array.from(blob.subarray(tailStart)) };
