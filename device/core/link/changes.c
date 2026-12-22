@@ -22,6 +22,45 @@ static int installed_tgd(char *out, size_t n) {
     return access(out, X_OK) == 0 ? 0 : -1;
 }
 
+/* On a platform whose host path works in the session's domain (TG_SESSION_DOMAIN_ACCESS, an air
+ * unit), every tgd command runs there. Entry is proven before each by a probe that enters the
+ * domain and runs a no-op, as `runcon <domain> true` did; a refusal flips the enforce byte once
+ * (selinux.c) and retries, so a dirty cache-line writeback that re-armed it is corrected too. */
+#ifdef TG_SESSION_DOMAIN_ACCESS
+#ifdef TG_HOST
+/* The shell's domain cannot enter the session's while the kernel enforces; a test denies it until
+ * the enforce byte reads 0 (selinux_permissive flipped the fake /dev/mem). */
+static int domain_enter(void) {
+    return (getenv("TG_TEST_SELINUX_DENIED") && selinux_enforcing() != 0) ? -1 : 0;
+}
+#else
+static int domain_enter(void) {
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        int fd = open("/proc/self/attr/exec", O_WRONLY | O_CLOEXEC);
+        if (fd < 0 || write(fd, TG_INIT_SESSION_DOMAIN, strlen(TG_INIT_SESSION_DOMAIN)) < 0) _exit(1);
+        close(fd);
+        execl(TG_PATH_SHELL, "sh", "-c", "exit 0", (char *)NULL);
+        _exit(1);
+    }
+    int st = 0;
+    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+    return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : -1;
+}
+#endif
+
+/* 0 once the session's domain is enterable, -1 after `tries` flips did not get there. */
+int domain_ready(int tries, const char *who) {
+    for (int i = 0; ; i++) {
+        if (domain_enter() == 0) return 0;
+        if (i >= tries) return -1;
+        if (selinux_permissive("link", who) < 0) return -1;   /* no known address: retrying is futile */
+        tgc_sleep_ms(1000);
+    }
+}
+#endif
+
 /* The child's side of running tgd: its own session (an ADB connection that ends, the USB link
  * that dies with a stopping session, must not take a commit with them: no SIGHUP, and a broken
  * pipe is an error to it, not a signal), signals as a fresh program has them, and the stock UI's
@@ -55,6 +94,13 @@ static void child_exec(char *const argv[], int domain) {
  * what runs and whether it writes /vendor or the boot trigger. Returns tgd's exit code, -1 when it
  * could not run or was killed. */
 static int run_tgd(const ctx *c, response *r, char *const argv[], int domain, int writing) {
+#ifdef TG_SESSION_DOMAIN_ACCESS
+    domain = 1;                 /* every command runs in the session's domain on this platform */
+    if (domain_ready(3, "cmd") != 0) {
+        set_msg(r, tinkerglass_control_v1_Code_CODE_FAILED, "SELinux enforcing: cannot enter %s", TG_INIT_SESSION_DOMAIN);
+        return -1;
+    }
+#endif
     char what[160] = "tgd";
     for (int i = 1; argv[i] && strlen(what) + strlen(argv[i]) + 2 < sizeof what; i++) { strcat(what, " "); strcat(what, argv[i]); }
     progress(c, what, writing);
@@ -129,6 +175,13 @@ static void after_answer(const ctx *c, response *r, const char *bin, const char 
         return;
     }
     lg('I', "%s: %s %s", f->name, strrchr(bin, '/') + 1, arg);
+#ifdef TG_SESSION_DOMAIN_ACCESS
+    if (domain_ready(3, "cmd") != 0) {
+        close(gate[0]); close(gate[1]);
+        set_msg(r, tinkerglass_control_v1_Code_CODE_FAILED, "SELinux enforcing: cannot enter %s", TG_INIT_SESSION_DOMAIN);
+        return;
+    }
+#endif
     pid_t pid = fork();
     if (pid == 0) {
         close(gate[1]);
@@ -140,7 +193,11 @@ static void after_answer(const ctx *c, response *r, const char *bin, const char 
         int nul = open("/dev/null", O_RDWR);
         if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
         char *argv[] = { (char *)bin, (char *)arg, NULL };
+#ifdef TG_SESSION_DOMAIN_ACCESS
+        child_exec(argv, 1);
+#else
         child_exec(argv, 0);
+#endif
     }
     if (pid < 0) {
         int e = errno;

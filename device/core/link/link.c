@@ -837,7 +837,17 @@ static int valid_name(const char *n) {
  * an interface. The listening socket closes at the first client: a second one is refused. */
 static int serve_socket(const char *name) {
     char tmp[TGC_PATH_MAX];
-#ifndef TG_FLAT   /* the flat layout works under enforcing: what needs the session's domain its hosts do elsewhere */
+#if defined(TG_SESSION_DOMAIN_ACCESS)
+    /* This platform's session runs in its own domain, not under a system-wide permissive switch:
+     * prove the domain is enterable before serving (flipping the enforce byte if a stock boot left
+     * it on), and refuse if it never is. Every tgd command then runs in-domain (changes.c). */
+    if (domain_ready(5, "adb") != 0) {
+        lg('E', "adb: cannot enter %s; refusing to serve", TG_INIT_SESSION_DOMAIN);
+        printf("enforcing\n");
+        fflush(stdout);
+        return 3;
+    }
+#elif !defined(TG_FLAT)   /* the flat layout works under enforcing: what needs the session's domain its hosts do elsewhere */
     /* Anything but "permissive" needs the switch: under enforcing the goggles deny the read of
      * /sys/fs/selinux/enforce itself, so a stock boot answers "unknown", not "enforcing". */
     if (selinux_enforcing() != 0) {
