@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { tmpDir } from "../../leftovers.ts";
 import { backendOf, requirePart } from "../src/backend.ts";
 import { firmwareInfo } from "../src/contract.ts";
+import { fromLink } from "../src/tgd.ts";
 import type { LinkGoggles } from "../src/goggles.ts";
 
 const HOST = resolve(fileURLToPath(import.meta.url), "../../..");
@@ -55,6 +56,41 @@ test("the optional parts: what each layout has, and an error that names the gogg
   assert.deepEqual(parts("zv300"), [false, false, false]);
   assert.throws(() => requirePart(firmwareInfo("01.00.0900", "zv300"), "usbMode", "the tinkerglass USB mode"), /^Error: the tinkerglass USB mode is not available on the DJI Goggles N3$/);
   requirePart(null, "rollback", "a rollback");
+});
+
+test("the O4's contract values set its parts: versioned, but no tinkerglass USB mode", () => {
+  const o4 = backendOf(firmwareInfo("01.00.0400", "za530"));
+  assert.deepEqual([o4.ram, o4.usbMode, o4.rollback], [true, false, true]);
+  assert.throws(() => requirePart(firmwareInfo("01.00.0400", "za530"), "usbMode", "the tinkerglass USB mode"), /not available on the DJI O4 Air Unit$/);
+});
+
+/** Goggles whose running session has no UI pid; a reload rewrites its start time (as tgd does). */
+function noUiSession() {
+  let started = 1000, starts = 0, reloads = 0;
+  const raw = () => ({ tgd: "", installed: false, mods: [], otherVersions: [], session: { running: true, info: { uiPid: 0, startedMs: started, healthy: true }, health: null } });
+  const g = {
+    via: "adb", log: async () => "",
+    status: async () => fromLink(raw() as never),
+    link: {
+      lost: null,
+      status: async () => ({ tgdStatus: raw(), nowMs: 0 }),
+      async reload() { reloads++; started += 1000; },
+      async start() { starts++; return "started"; },
+      async stop() { return "stopped"; },
+    },
+  } as unknown as LinkGoggles;
+  return { g, counts: () => ({ starts, reloads }) };
+}
+
+test("a reload follows the platform's headless value, not a missing UI pid", async () => {
+  const o4 = noUiSession();
+  const r = await backendOf(firmwareInfo("01.00.0400", "za530")).reload(o4.g, { log: () => {} });
+  assert.equal(r.ok, true, "the new start time counts as the reload");
+  assert.deepEqual(o4.counts(), { starts: 0, reloads: 1 });
+  // Goggles 3: a running session without a UI pid is started, as before
+  const g3 = noUiSession();
+  await backendOf(firmwareInfo("01.00.1600", "zv902")).reload(g3.g, { log: () => {}, healthTimeoutMs: 1 }).catch(() => {});
+  assert.equal(g3.counts().reloads, 0, "no reload on a non-headless platform");
 });
 
 test("the Goggles 3 backend never opens the service channel", async () => {

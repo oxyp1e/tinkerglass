@@ -55,9 +55,14 @@ const versionedBackend: Backend = {
   setBootMode: (g, mode, o) => setBootMode(g, mode, o.detail),
 };
 
-/** The backend for this firmware; the versioned one while the firmware is not known. */
-export const backendOf = (fw: FirmwareInfo | null | undefined): Backend =>
-  fw?.installLayout === "vendor_flat" ? flatBackend(fw) : versionedBackend;
+/** The backend for this firmware; the versioned one while the firmware is not known. A versioned
+ *  platform's own values (contract usb_mode, headless) adjust its parts and its reload. */
+export function backendOf(fw: FirmwareInfo | null | undefined): Backend {
+  if (fw?.installLayout === "vendor_flat") return flatBackend(fw);
+  if (!fw || (fw.usbMode && !fw.headless)) return versionedBackend;
+  const headless = fw.headless;
+  return { ...versionedBackend, usbMode: fw.usbMode, reload: (g, o) => reloadSession(g, o, startSession, headless) };
+}
 
 /** Throws, naming the goggles, when they do not have what a command is about. */
 export function requirePart(fw: FirmwareInfo | null | undefined, part: keyof BackendParts, what: string): void {

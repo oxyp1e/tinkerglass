@@ -457,12 +457,12 @@ export async function startSession(g: LinkGoggles, o: SessionOpts): Promise<Sess
 
 /** Apply changed settings: a running session reloads its UI (what the goggles' settings app
  * does: no stock UI in between, so no settle wait for it), anything else starts a session.
- * Waits for health like a start. */
-export async function reloadSession(g: LinkGoggles, o: SessionOpts, starting = startSession): Promise<SessionResult> {
+ * Waits for health like a start. A headless session (its platform's contract value) has no UI
+ * pid: its reload is told apart by the session's start time. */
+export async function reloadSession(g: LinkGoggles, o: SessionOpts, starting = startSession, headless = false): Promise<SessionResult> {
   const s = await g.status();
-  if (!s?.session.running) return starting(g, o);
   const before = sessionView(s);
-  const headless = !before.ui;   // a running session with no UI pid is headless (an air unit)
+  if (!s?.session.running || (!headless && !before.ui)) return starting(g, o);
   const { log } = o;
   log("reloading the mods…");
   await g.link.reload();

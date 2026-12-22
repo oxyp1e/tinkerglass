@@ -53,6 +53,8 @@ interface PlatformFirmware {
   install_flat?: FlatInstallConfig;
   /** no screen and no stock UI: the session runs core processes and services only */
   headless?: boolean;
+  /** false: no tinkerglass USB mode on this platform (default true) */
+  usb_mode?: boolean;
   /** evdev code of the key held at power-on for a stock boot, when not device.json's bypass_key */
   bypass_key_code?: number;
   session_access?: SessionAccess;
@@ -132,6 +134,8 @@ export interface FirmwareInfo {
   bootStartNote?: string;
   /** no screen and no stock UI (an air unit): the session runs core processes and services only */
   headless: boolean;
+  /** whether the platform has the tinkerglass USB mode (contract usb_mode, default true) */
+  usbMode: boolean;
   sessionAccess: SessionAccess;
   /** the dji_blackbox ADB unlock of a platform without a handshake (O4 Air Unit), else null */
   adbUnlock: AdbUnlockConfig | null;
@@ -155,6 +159,7 @@ export function firmwareInfo(version: string | null, platform: string = targetPl
     bootStart: e?.boot_start === true,
     bootStartNote: e ? e.boot_start_note : "untested firmware",
     headless: p?.headless === true,
+    usbMode: p?.usb_mode !== false,
     sessionAccess: p?.session_access ?? "permissive",
     adbUnlock: p?.adb_unlock ?? null,
   };

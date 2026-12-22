@@ -81,6 +81,8 @@
       "$comment_headless": "An air unit: no screen, no menu, no dji_glasses. headless: tgd runs the session's core processes and services only (TG_HEADLESS in its contract header); core mods list the platforms they run on. bypass_key_code: the key held at power-on for a stock boot, the gpio-keys modempair_key (BIND), read on 01.00.0400.",
       "headless": true,
       "bypass_key_code": 200,
+      "$comment_usb_mode": "usb_mode false: the tinkerglass USB mode (link interfaces, streams) is not validated on this unit, so hosts refuse it.",
+      "usb_mode": false,
       "$comment_session_access": "domain: the enforce byte drives getenforce only, the AVC keeps enforcing and the kernel sets the byte again, so there is no permissive switch. The host's server (TG_SESSION_DOMAIN_ACCESS) runs every tgd command in init.session_domain, clearing the enforce byte (selinux_state below) and retrying when the domain cannot be entered yet, and refuses with enforcing when it never can. The SELinux behaviour was measured on 01.00.0400 (build 29696); this server path is not validated on hardware yet (docs/safety.md).",
       "session_access": "domain",
       "selinux_state": ["0x11c5998"],

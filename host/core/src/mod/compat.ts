@@ -106,7 +106,7 @@ export function getCompatProfile(target: CompatTarget = "n3", firmwareVersion?: 
     return {
       target, name: platformName(info.platform), platform: info.platform, firmware: fw, sdk: device.sdk,
       enforcing: info.sessionAccess === "domain", flatVendor: false, ram: true,
-      usbMode: false, bootStart: info.bootStart,
+      usbMode: info.usbMode, bootStart: info.bootStart,
       vendorRoot: device.paths.vendor_root, dataRoot: device.paths.data_root,
     };
   }
