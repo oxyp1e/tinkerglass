@@ -74,6 +74,58 @@
           "boot_start_note": "the stock upgrade_test saved-command hook in /cache/upgrade_test sets ctl.loadrc /vendor/tg_boot.rc and dji.tinkerglass.boot=1; init starts /system/bin/dji_glasses with /vendor/tg_bootstrap.so preloaded in dji_services, which becomes `/vendor/tg_tgd boot`. It starts the mods only while start at power-on is on, which it is not after an install."
         }
       }
+    },
+    "za530": {
+      "name": "DJI O4 Air Unit",
+      "latest": "01.00.0400",
+      "$comment_headless": "An air unit: no screen, no menu, no dji_glasses. headless: tgd runs the session's core processes and services only (TG_HEADLESS in its contract header); core mods list the platforms they run on. bypass_key_code: the key held at power-on for a stock boot, the gpio-keys modempair_key (BIND), read on 01.00.0400.",
+      "headless": true,
+      "bypass_key_code": 200,
+      "$comment_session_access": "domain: the enforce byte drives getenforce only, the AVC keeps enforcing and the kernel sets the byte again, so there is no permissive switch. The host's server (TG_SESSION_DOMAIN_ACCESS) runs every tgd command in init.session_domain, clearing the enforce byte (selinux_state below) and retrying when the domain cannot be entered yet, and refuses with enforcing when it never can. The SELinux behaviour was measured on 01.00.0400 (build 29696); this server path is not validated on hardware yet (docs/safety.md).",
+      "session_access": "domain",
+      "selinux_state": ["0x11c5998"],
+      "$comment_adb": "No WMS ADB command and no engpc handshake. Session ADB goes through dji_blackbox (0x1d) 19/31, which runs \"busybox df | grep <string>\" via system() as uid 0; only sender 0x0a is answered. adb_unlock: the unit is recognised by its USB product name or its 1 Hz DUML beacon, read-only probes must answer before anything is written, then one script in /data/dji retoggles sys.usb.config with adb. It is never hooked into boot; a power cycle restores the stock USB composition. Verified on 01.00.0400 (build 29696) with the same frames and commands.",
+      "adb_cmd_id": null,
+      "scan_cmd_ids": [],
+      "blackbox": {
+        "sender": 10,
+        "target": 29,
+        "cmd_set": 25,
+        "cmd_id": 49,
+        "cmd_type": 64,
+        "seq": 10001,
+        "payload_prefix": [1, 2, 0],
+        "command_prefix": "foo;",
+        "max_client_bytes": 249,
+        "adb_command": "sh /data/dji/boot-adb.sh",
+        "allowed_commands": ["sh /data/dji/boot-adb.sh"]
+      },
+      "adb_unlock": {
+        "usb_product": "^O4(\\b|-)",
+        "beacon": { "sender": 72, "cmd_set": 0, "cmd_id": 129, "prefix": "ZA530", "wait_ms": 3500 },
+        "probes": [
+          { "label": "uid 0", "command": "test $(id -u) -eq 0", "required": true },
+          { "label": "Android build.prop", "command": "test -f /system/build.prop", "required": false },
+          { "label": "adbd present", "command": "test -x /system/bin/adbd", "required": true },
+          { "label": "setprop present", "command": "test -x /system/bin/setprop", "required": true },
+          { "label": "ro.debuggable=1", "command": "test \"$(getprop ro.debuggable)\" = 1", "required": false },
+          { "label": "configfs gadget", "command": "test -d /sys/kernel/config/usb_gadget", "required": false }
+        ],
+        "script_path": "/data/dji/boot-adb.sh",
+        "script": "setprop service.adb.root 1;setprop sys.usb.config none;sleep 2;setprop sys.usb.config rndis,mass_storage,bulk,acm,adb",
+        "reply_ms": 2500,
+        "run_ms": 1000,
+        "busy_ms": 10000,
+        "busy_pace_ms": 700
+      },
+      "firmware": {
+        "01.00.0400": {
+          "status": "supported",
+          "build": "10.00.17.07",
+          "boot_start": false,
+          "boot_start_note": "boot start on the O4 Air Unit (01.00.0400) is not validated on hardware"
+        }
+      }
     }
   }
 }

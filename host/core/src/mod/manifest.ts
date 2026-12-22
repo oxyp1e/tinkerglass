@@ -147,7 +147,7 @@ interface ManifestFields {
 }
 
 export type Manifest = ManifestFields & (
-  | { schema: 2; authors?: string[]; experimental?: boolean; firmware?: string[]; requires?: string[]; conflicts?: string[] }
+  | { schema: 2; authors?: string[]; experimental?: boolean; firmware?: string[]; platforms?: string[] | unknown; requires?: string[]; conflicts?: string[] }
   | { schema: 3; authors?: (ModAuthor | string)[]; maturity?: ModMaturity;
       sdk: string; platforms: ModPlatforms;
       requires?: Record<string, string>; conflicts?: Record<string, string> }
@@ -289,7 +289,7 @@ function firmwareSemver(version: string): string {
   return version.split(".").map((part) => part.replace(/^0+(?=\d)/, "")).join(".");
 }
 export const supportsPlatform = (manifest: Manifest, platform: string): boolean =>
-  manifest.schema === 3 ? Object.hasOwn(manifest.platforms, platform) : true;
+  manifest.schema === 3 ? Object.hasOwn(manifest.platforms, platform) : !Array.isArray(manifest.platforms) || manifest.platforms.includes(platform);
 export const supportsFirmware = (manifest: Manifest, platform: string, version: string): boolean =>
   manifest.schema === 3
     ? supportsPlatform(manifest, platform) && satisfies(firmwareSemver(version), manifest.platforms[platform])

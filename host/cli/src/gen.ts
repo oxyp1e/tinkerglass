@@ -18,6 +18,9 @@ const str = (s: string | number) => JSON.stringify(s);
 
 interface PlatformContract {
   selinux_state?: string[];
+  headless?: boolean;
+  bypass_key_code?: number;
+  session_access?: string;
   limits?: Record<string, number>;
   install_flat?: { vendor_prefix: string; loader: string; boot_rc: string; data_current: string };
 }
@@ -85,7 +88,7 @@ export function genHeader(platform: string = targetPlatform()): string {
     L.push(`#define TG_KEY_${up(k)}_CODE ${v.code}`);
   }
   const bypass = (device.keys as Record<string, { code: number }>)[device.bypass_key];
-  L.push(`#define TG_BYPASS_KEY_CODE ${bypass.code}`);
+  L.push(`#define TG_BYPASS_KEY_CODE ${own?.bypass_key_code ?? bypass.code}`);
   L.push("");
   L.push("", "/* usb: DJI's ids and modes, and the tinkerglass USB mode */");
   for (const [k, v] of Object.entries(device.usb)) {
@@ -101,6 +104,14 @@ export function genHeader(platform: string = targetPlatform()): string {
     L.push("/* the flat layout (contract/firmware.json install_flat): programs and libraries are TG_FLAT_PREFIX<name> */", "#define TG_FLAT 1",
       `#define TG_FLAT_PREFIX ${str(flat.vendor_prefix)}`, `#define TG_FLAT_LOADER ${str(flat.loader)}`, `#define TG_FLAT_TGD ${str(tgd)}`, "");
   }
+  if (own?.headless)
+    L.push("/* no screen and no stock UI (contract/firmware.json headless): the session runs core processes and services only */",
+      "#define TG_HEADLESS 1", "");
+  if (own?.session_access === "domain")
+    L.push("/* SELinux stays enforcing (session_access domain): the host's server runs every tgd command in TG_INIT_SESSION_DOMAIN */",
+      "#define TG_SESSION_DOMAIN_ACCESS 1", "");
+  else if (own?.session_access !== undefined && own.session_access !== "permissive")
+    throw new Error(`contract firmware ${platform}: unknown session_access ${own.session_access}`);
   L.push(`#define TG_SCREEN_W ${device.screen.w}`);
   L.push(`#define TG_SCREEN_H ${device.screen.h}`);
   L.push("");

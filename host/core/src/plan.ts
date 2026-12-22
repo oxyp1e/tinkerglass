@@ -23,7 +23,8 @@ export function resolveSelection(bundle: Bundle, wanted: string[], firmware: str
   if (valid(bundle.meta.sdk) !== bundle.meta.sdk) throw new Error(`invalid mod SDK version ${bundle.meta.sdk}`);
   const byId = new Map(bundle.meta.mods.map((m) => [m.manifest.id, m]));
   if (byId.size !== bundle.meta.mods.length) throw new Error("duplicate mod id in bundle");
-  const chosen = new Set<string>(bundle.meta.mods.filter((m) => isCore(m.manifest.id)).map((m) => m.manifest.id));
+  // the core modules this platform runs (a headless one has no display, menu or console)
+  const chosen = new Set<string>(bundle.meta.mods.filter((m) => isCore(m.manifest.id) && supportsPlatform(m.manifest, platform)).map((m) => m.manifest.id));
   const warnings: string[] = [];
   const add = (id: string, why: string) => {
     if (chosen.has(id)) return;
@@ -69,6 +70,8 @@ export function resolveSelection(bundle: Bundle, wanted: string[], firmware: str
         throw new Error(`${m.manifest.name} is not compatible with ${platform} firmware ${firmware}; supported: ${
           Object.entries(m.manifest.platforms).map(([p, range]) => `${p} ${range}`).join(", ")}`);
     } else {
+      if (!supportsPlatform(m.manifest, platform))
+        throw new Error(`${m.manifest.name} is not compatible with ${platform}; supported: ${(m.manifest.platforms as string[]).join(", ")}`);
       const fw = m.manifest.firmware;
       if (fw && firmware && !fw.includes(firmware))
         warnings.push(`${m.manifest.name} was tested on firmware ${fw.join(", ")}, not ${firmware}`);
