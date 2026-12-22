@@ -460,15 +460,19 @@ export async function startSession(g: LinkGoggles, o: SessionOpts): Promise<Sess
  * Waits for health like a start. */
 export async function reloadSession(g: LinkGoggles, o: SessionOpts, starting = startSession): Promise<SessionResult> {
   const s = await g.status();
-  const ui = sessionView(s).ui;
-  if (!s?.session.running || !ui) return starting(g, o);
+  if (!s?.session.running) return starting(g, o);
+  const before = sessionView(s);
+  const headless = !before.ui;   // a running session with no UI pid is headless (an air unit)
   const { log } = o;
   log("reloading the mods…");
   await g.link.reload();
   const c = new Conn(g, o);
   const after = await waitHealthy(g, {
-    log, timeoutMs: o.healthTimeoutMs, progress: o.session, running: o.running, notUi: ui,
+    log, timeoutMs: o.healthTimeoutMs, progress: o.session, running: o.running,
+    // headless has no UI pid to exclude: wait until the device rewrites the session's start time
+    notUi: headless ? undefined : before.ui, notStarted: headless ? before.started : undefined,
     reconnect: o.reconnect && (() => c.relink("health check")),
   });
-  return { ok: isHealthy(after) && sessionView(after).ui !== ui, status: after };
+  const done = headless ? sessionView(after).started !== before.started : sessionView(after).ui !== before.ui;
+  return { ok: isHealthy(after) && done, status: after };
 }
