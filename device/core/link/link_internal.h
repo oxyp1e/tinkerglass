@@ -169,7 +169,7 @@ void execs_end(iface *f);
 
 /* changes.c: requests that run tgd */
 #ifdef TG_SESSION_DOMAIN_ACCESS
-int domain_ready(int tries, const char *who);   /* 0 once the session's domain is enterable */
+int domain_ready(int tries, int pace_ms, const char *who);   /* 0 once the session's domain is enterable */
 #endif
 
 void do_start(const ctx *c, response *r);
