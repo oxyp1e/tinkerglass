@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Bundle, BundleMod } from "../src/bundle.ts";
 import { authorNames, isAlpha, isExperimental, modMaturity, supportsFirmware, validateManifest } from "../src/mod/manifest.ts";
 import { defaultSelection, makePlan, resolveSelection } from "../src/plan.ts";
-import { firmwareInfo } from "../src/contract.ts";
+import { device, firmwareInfo } from "../src/contract.ts";
 import { install } from "../src/install.ts";
 
 const mod = (id: string, extra: Record<string, unknown> = {}): BundleMod => ({
@@ -190,4 +190,21 @@ test("core and mod service declarations validate build.bins and emit service lin
   const plan = await makePlan(serviceBundle([serviceCore("tinkerglass_example"), svcMod]), { mods: ["demo_svc"], bootStart: false }, "01.00.1600");
   assert.match(plan.index, /^service core\.example core\/bin\/tinkerglass_example$/m);
   assert.match(plan.index, /^service demo_svc mods\/demo_svc\/bin\/demo_svc$/m);
+});
+
+test("a selection with more services than the goggles supervise is refused before anything is installed", async () => {
+  const mods = Array.from({ length: device.limits.max_services + 1 }, (_, i) =>
+    mod(`svc${i}`, { build: { bins: { [`svc${i}`]: { src: ["main.c"] } } }, service: { run: `svc${i}` } }));
+  await assert.rejects(makePlan(serviceBundle(mods), { mods: mods.map((m) => m.manifest.id), bootStart: false }, "01.00.1600"),
+    /supervise \d+ at most/);
+});
+
+test("changing which staged program a service runs changes the install id", async () => {
+  const one = await makePlan(serviceBundle([serviceCore("first", ["first", "second"])]), { mods: [], bootStart: false }, "01.00.1600");
+  const two = await makePlan(serviceBundle([serviceCore("second", ["first", "second"])]), { mods: [], bootStart: false }, "01.00.1600");
+  assert.notEqual(one.dir, two.dir);
+  // without services the id is what it always was: the staged files only
+  const plain = await makePlan(serviceBundle([]), { mods: [], bootStart: false }, "01.00.1600");
+  assert.match(plain.index, /^id [0-9a-f]{8}$/m);
+  assert.doesNotMatch(plain.index, /^service /m);
 });

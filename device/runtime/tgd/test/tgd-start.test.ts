@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { device } from "../../../../host/core/src/contract.ts";
+import { FAKE_LINK } from "./hostbuild.ts";
 import { TGD, makeRoot, stage, tgd, healthyNow, read, ctl, sleep, until, session, killUi, exited, installArmed, describe, test } from "./tgd.fixture.ts";
 
 describe("start", () => {
@@ -354,6 +356,7 @@ describe("start", () => {
       "#!/bin/sh",
       "mkdir -p \"$TG_RUN_DIR\"",
       "printf '%s %s\\n' \"$TG_MOD_ID\" \"$TG_RUN_DIR\" > \"$TG_RUN_DIR/started\"",
+      "printf '%s' \"$TG_CONFIG_FILE\" > \"$TG_RUN_DIR/config\"",
       "trap 'printf stopped > \"$TG_RUN_DIR/stopped\"; exit 0' TERM",
       "while true; do sleep 1; done",
       "",
@@ -363,7 +366,47 @@ describe("start", () => {
     await until(() => existsSync(join(r.dir, "data/tinkerglass/run/demo_svc/started")));
     await until(() => healthyNow(r));
     assert.match(read(r, "data/tinkerglass/run/demo_svc/started").trim(), /^demo_svc .*\/run\/demo_svc$/);
+    // the rooted path, built from a separate buffer (an in-place tgc_path corrupted it)
+    assert.equal(read(r, "data/tinkerglass/run/demo_svc/config"), join(r.dir, "data/tinkerglass/config/demo_svc.conf"));
     assert.equal(tgd(r, "stop").ok, true);
     await until(() => read(r, "data/tinkerglass/run/demo_svc/stopped") === "stopped");
+  });
+
+  test("a service that names the link is not started a second time", async () => {
+    const r = makeRoot();
+    assert.equal(tgd(r, "commit", stage(r, { link: FAKE_LINK, extra: ["service core.link core/bin/tinkerglass_link"] })).ok, true);
+    assert.equal(tgd(r, "start", "--detach").ok, true);
+    await until(() => healthyNow(r));
+    await sleep(1500);
+    assert.equal(read(r, "link.log").split("\n").filter((l) => l.startsWith("start")).length, 1, "one link, with its version dir");
+    assert.match(read(r, "data/tinkerglass/log/tinkerglass.log"), /service core\/bin\/tinkerglass_link is a core process; not started twice/);
+    assert.equal(tgd(r, "stop").ok, true);
+  });
+
+  test("a menu app with a service's file name, but another mod's, stops with the session", async () => {
+    const r = makeRoot();
+    const svc = "#!/bin/sh\ntrap 'exit 0' TERM\nwhile true; do sleep 1; done\n";
+    assert.equal(tgd(r, "commit", stage(r, { services: { worker: svc } })).ok, true);
+    // another mod's program called "worker", started from the menu, from the install area
+    const bin = join(r.dir, "vendor/tinkerglass/vX/mods/other/bin/worker");
+    mkdirSync(dirname(bin), { recursive: true });
+    const cc = spawnSync("cc", ["-x", "c", "-o", bin, "-"], { input: "#include <unistd.h>\nint main(void) { for (;;) pause(); }\n" });
+    assert.equal(cc.status, 0, String(cc.stderr));
+    const app = spawn(bin, [], { detached: true, stdio: "ignore" });
+    const appExit = exited(app);
+    assert.equal(tgd(r, "start", "--detach").ok, true);
+    await until(() => healthyNow(r));
+    assert.equal(tgd(r, "stop").ok, true);
+    assert.equal(await Promise.race([appExit.then(() => "gone"), sleep(4000).then(() => "running")]), "gone");
+    assert.match(read(r, "data/tinkerglass/log/tinkerglass.log"), /stopping worker \(pid \d+\), started from the menu/);
+  });
+
+  test("an index with more services than the limit is refused at commit", () => {
+    const r = makeRoot();
+    const svc = "#!/bin/sh\nexit 0\n";
+    const services = Object.fromEntries(Array.from({ length: device.limits.max_services + 1 }, (_, i) => [`svc${i}`, svc]));
+    const c = tgd(r, "commit", stage(r, { services }));
+    assert.equal(c.ok, false);
+    assert.match(String(c.error), /too many services/);
   });
 });

@@ -320,7 +320,7 @@ static void stop_apps(const tgd_cores *cores) {
         const char *base = own_program(exe);
         if (!base) continue;
         /* tg-usbd belongs to init and outlives sessions: restarting it unbinds USB (usb.c) */
-        if (!strncmp(base, "tgd", 3) || cores_is_core(cores, base) || !strcmp(base, strrchr("/" TG_FILE_USBD, '/') + 1)) continue;
+        if (!strncmp(base, "tgd", 3) || cores_is_core(cores, exe, base) || !strcmp(base, strrchr("/" TG_FILE_USBD, '/') + 1)) continue;
         tgc_log('I', "tgd", "stopping %s (pid %d), started from the menu", base, (int)pid);
         kill(pid, SIGTERM);
         pids[n++] = pid;

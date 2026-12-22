@@ -60,6 +60,11 @@ void cores_setup(tgd_cores *s, const char *version_dir, const idx_t *x) {
     core_setup(&s->c[1], "link", NULL, TG_FILE_LINK, 0, 1, version_dir, x);
     s->n = 2;
     for (int i = 0; i < x->nservices && s->n < TGD_CORES; i++) {
+        /* the hub and the link run above, with their arguments: a second copy would only fail */
+        if (!strcmp(x->services[i].path, TG_FILE_HUB) || !strcmp(x->services[i].path, TG_FILE_LINK)) {
+            tgc_log('W', "tgd", "%s: service %s is a core process; not started twice", x->services[i].id, x->services[i].path);
+            continue;
+        }
         core_setup(&s->c[s->n], x->services[i].id, x->services[i].id, x->services[i].path,
                    0, 0, version_dir, x);
         s->n++;
@@ -80,8 +85,9 @@ static pid_t spawn(const tgd_core *c, const char *arg_override) {
         tgc_path(run_root, sizeof run_root, TG_PATH_RUN);
         tgc_join(run_dir, sizeof run_dir, TG_PATH_RUN, d);
         tgc_join(data_dir, sizeof data_dir, TG_PATH_DATA, d);
-        snprintf(cfg, sizeof cfg, "%s/%s.conf", TG_PATH_CONFIG, c->mod_id);
-        tgc_path(cfg, sizeof cfg, cfg);
+        char conf[TGC_PATH_MAX];
+        snprintf(conf, sizeof conf, "%s/%s.conf", TG_PATH_CONFIG, c->mod_id);
+        tgc_path(cfg, sizeof cfg, conf);   /* not in place: tgc_path's snprintf must not read its output */
         if (strncmp(c->mod_id, "core.", 5) == 0)
             snprintf(files_dir, sizeof files_dir, "%s/core", c->version_dir);
         else
@@ -187,10 +193,11 @@ void cores_finish(tgd_cores *s) {
     for (int i = s->n - 1; i >= 0; i--) core_finish(&s->c[i]);
 }
 
-int cores_is_core(const tgd_cores *s, const char *base) {
+int cores_is_core(const tgd_cores *s, const char *exe, const char *base) {
     if (!strcmp(base, strrchr("/" TG_FILE_HUB, '/') + 1) || !strcmp(base, strrchr("/" TG_FILE_LINK, '/') + 1))
         return 1;
+    /* a service by its full path: another mod's program of the same name is an app like any other */
     for (int i = 2; s && i < s->n; i++)
-        if (s->c[i].argv0[0] && !strcmp(base, s->c[i].argv0)) return 1;
+        if (!strcmp(exe, s->c[i].path)) return 1;
     return 0;
 }

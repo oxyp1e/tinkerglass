@@ -82,7 +82,7 @@ void cores_poll(tgd_cores *s);    /* start when due, notice a death (never block
 void cores_term(tgd_cores *s);    /* SIGTERM, no more restarts (never blocks) */
 void cores_term_link(tgd_cores *s);  /* the link only: before the menu's apps are stopped */
 void cores_finish(tgd_cores *s);  /* wait, kill what is left, run the IMU stopper if needed (bounded) */
-int cores_is_core(const tgd_cores *s, const char *base);  /* a supervised process' binary name */
+int cores_is_core(const tgd_cores *s, const char *exe, const char *base);  /* a supervised process (exe: its path, base: its name) */
 
 int cmd_session(int boot, int detach, int handover);
 /* selinux.c: clear the kernel's enforce flag (`tgd boot`, the host's server over ADB); `who` names
