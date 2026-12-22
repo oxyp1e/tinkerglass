@@ -1,7 +1,7 @@
 // Session progress and boot start, as the CLI and the web app show them (pure parts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bootStartNote, bootStartPause, bootStartSafe, bootStartState, bootStartText, failedStarts, lastBoot } from "../src/bootstart.ts";
+import { bootStanzaProblem, bootStartNote, bootStartPause, bootStartSafe, bootStartState, bootStartText, failedStarts, lastBoot } from "../src/bootstart.ts";
 import { device, firmwareInfo } from "../src/contract.ts";
 import { SessionMode } from "../src/gen/tinkerglass-control.ts";
 import { bootUnconfirmed, enterUsbMode, uninstall, usbSwitchWanted } from "../src/install.ts";
@@ -87,8 +87,19 @@ test("boot start state: off, on, paused (ladder, firmware update, wiped hook), u
   assert.match(bootStartPause(st({ armed: true, attempts: 2 }))!, /two starts/);
   assert.equal(bootStartState(st({ armed: true, build: { current: "b2", installed: "b1" } }), true), "paused");
   assert.equal(bootStartState(st({ armed: true, boot_trigger: false }), true), "paused");
-  assert.match(String(bootStartPause(st({ armed: true, boot_trigger: false }), "/vendor/etc/init/init.e3t.usb.rc")), /init\.e3t\.usb\.rc is missing .*openO4/);
+  assert.match(String(bootStartPause(st({ armed: true, boot_trigger: false }), "/vendor/etc/init/init.e3t.usb.rc")), /init\.e3t\.usb\.rc is missing or has no stanza that runs tgd boot .*openO4/);
+  // an unreadable stanza file (boot_trigger absent) does not stop init from running it: no pause
+  assert.equal(bootStartState(st({ armed: true, boot_trigger: null }), true), "on");
   assert.equal(bootStartState(st({ armed: true, tree: "/data/tinkerglass/run has mode 755, not 775" }), true), "on");
+});
+
+test("the O4's boot stanza problem: missing or without the stanza, unreadable, or none", () => {
+  const path = "/vendor/etc/init/init.e3t.usb.rc";
+  assert.match(String(bootStanzaProblem(st({ boot_trigger: false }), path)), /is missing or has no stanza that runs tgd boot/);
+  assert.match(String(bootStanzaProblem(st({ boot_trigger: null }), path)), /cannot be read in the session domain/);
+  assert.equal(bootStanzaProblem(st({ boot_trigger: true }), path), null);
+  assert.equal(bootStanzaProblem(st({ boot_trigger: false }), null), null, "the Goggles 3 have no stanza");
+  assert.equal(bootStanzaProblem(null, path), null);
 });
 
 test("boot start state: the safe band between on and paused (the O4: safe at 3, pause at 5)", () => {

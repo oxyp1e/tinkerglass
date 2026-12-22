@@ -56,6 +56,17 @@ export function failedStarts(s: TgdStatus | null): number {
   return Math.max(0, s.attempts - (boot ? 1 : 0));
 }
 
+/** What is wrong with a stanza platform's boot stanza (contract `bootStanza`, a stock init file
+ *  openO4 appends to), as tgd reports it: missing or without the stanza that runs tgd boot
+ *  (boot_trigger false), or not readable in the session domain (boot_trigger absent, which a
+ *  SELinux denial causes); null when it is in place, and on every other platform. */
+export function bootStanzaProblem(s: TgdStatus | null, bootStanza?: string | null): string | null {
+  if (!bootStanza || !s || s.boot_trigger === true) return null;
+  return s.boot_trigger === false
+    ? `${bootStanza} is missing or has no stanza that runs tgd boot (the stanza comes from openO4)`
+    : `${bootStanza} cannot be read in the session domain, so its boot stanza cannot be checked (tgd logs the error)`;
+}
+
 /** Why an armed boot start does nothing until it is switched on again; null when it will run.
  *  `bootStanza`: the platform's contract boot_stanza, whose file is its boot trigger. */
 export function bootStartPause(s: TgdStatus | null, bootStanza?: string | null): string | null {
@@ -65,7 +76,7 @@ export function bootStartPause(s: TgdStatus | null, bootStanza?: string | null):
     return `${count(failed)} starts in a row didn't run ${device.limits.health_check_s} s without trouble`;
   if (s.build.installed && s.build.current !== s.build.installed) return "the goggles' firmware changed since the install";
   if (s.boot_trigger === false)
-    return bootStanza ? `${bootStanza} is missing (the init stanza comes from openO4)` : "the boot trigger is missing (DJI cleared the cache or updated the goggles)";
+    return bootStanzaProblem(s, bootStanza) ?? "the boot trigger is missing (DJI cleared the cache or updated the goggles)";
   return null;
 }
 

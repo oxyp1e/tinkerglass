@@ -130,18 +130,23 @@ test("the O4 keeps uninstall and start at power-on on, off and never (the kill s
   assert.notDeepEqual(touched, [], "the uninstall went on to the unit");
 });
 
-test("the O4 refuses to arm while its boot stanza is missing; off and never still go through", async () => {
+test("the O4 refuses to arm while its boot stanza is missing or unreadable; off and never still go through", async () => {
   const fw = firmwareInfo("01.00.0400", "za530"), o4 = backendOf(fw);
   assert.equal(fw.bootStanza, "/vendor/etc/init/init.e3t.usb.rc");
-  const goggles = (trigger: boolean) => {
+  const goggles = (trigger: boolean | null) => {
     const modes: number[] = [];
     const g = { status: async () => ({ ram: false, boot_trigger: trigger }), link: { setBoot: async (m: number) => { modes.push(m); return { message: "ok" }; } } } as unknown as LinkGoggles;
     return { g, modes };
   };
   const missing = goggles(false);
-  await assert.rejects(o4.setBootMode(missing.g, "on", {}), /init\.e3t\.usb\.rc, the init stanza that runs tgd boot .*comes from openO4/);
+  await assert.rejects(o4.setBootMode(missing.g, "on", {}), /init stanza that runs tgd boot .*init\.e3t\.usb\.rc is missing or has no stanza that runs tgd boot .*openO4/);
   for (const mode of ["off", "never"] as const) assert.equal(await o4.setBootMode(missing.g, mode, {}), "ok");
   assert.deepEqual(missing.modes, [LinkBootMode.OFF, LinkBootMode.NEVER], "no arm request reached the unit");
+  // tgd status says "not readable" (a SELinux denial in the session domain): told apart, also refused
+  const unreadable = goggles(null);
+  await assert.rejects(o4.setBootMode(unreadable.g, "on", {}), /init\.e3t\.usb\.rc cannot be read in the session domain/);
+  assert.equal(await o4.setBootMode(unreadable.g, "off", {}), "ok");
+  assert.deepEqual(unreadable.modes, [LinkBootMode.OFF]);
   const present = goggles(true);
   assert.equal(await o4.setBootMode(present.g, "on", {}), "ok");
   assert.deepEqual(present.modes, [LinkBootMode.ON]);

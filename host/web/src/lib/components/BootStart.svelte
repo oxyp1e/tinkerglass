@@ -5,13 +5,14 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { app } from "#web/app.svelte.ts";
-  import { bootStartNote, bootStartPause, bootStartSafe, failedStarts, lastBoot } from "#core/bootstart.ts";
+  import { bootStanzaProblem, bootStartNote, bootStartPause, bootStartSafe, failedStarts, lastBoot } from "#core/bootstart.ts";
   import Icon from "./Icon.svelte";
 
   const note = $derived(bootStartNote("here", app.fw ?? undefined));
   const s = $derived(app.status);
   const bs = $derived(app.bootState);
   const pause = $derived(bootStartPause(s, app.fw?.bootStanza));
+  const stanza = $derived(bootStanzaProblem(s, app.fw?.bootStanza));
   const safe = $derived(bootStartSafe(s, app.fw?.bootAttemptsSafe));
   const failed = $derived(failedStarts(s));
   const lb = $derived(lastBoot(s));
@@ -72,6 +73,12 @@
       <Icon name="alert" />
       <strong>Safe mode: {safe}.</strong>
       <span>The next power-on starts the core processes only. A start that runs cleanly ends safe mode by itself.</span>
+    </div>
+  {:else if stanza && bs !== "unavailable"}
+    <div class="note warn">
+      <Icon name="alert" />
+      <strong>{stanza}.</strong>
+      <span>Start at power-on needs the init stanza that runs tgd boot; tinkerglass does not plant it.</span>
     </div>
   {/if}
 
