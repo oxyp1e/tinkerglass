@@ -21,6 +21,7 @@ interface PlatformContract {
   headless?: boolean;
   bypass_key_code?: number;
   session_access?: string;
+  install_domain?: string;
   limits?: Record<string, number>;
   install_flat?: { vendor_prefix: string; loader: string; boot_rc: string; data_current: string };
 }
@@ -112,6 +113,11 @@ export function genHeader(platform: string = targetPlatform()): string {
       "#define TG_SESSION_DOMAIN_ACCESS 1", "");
   else if (own?.session_access !== undefined && own.session_access !== "permissive")
     throw new Error(`contract firmware ${platform}: unknown session_access ${own.session_access}`);
+  if (own?.install_domain === "server")
+    L.push("/* the session domain may not remount /vendor (install_domain server): core.link runs tgd's /vendor writers in its own domain, over ADB only */",
+      "#define TG_INSTALL_DOMAIN_SERVER 1", "");
+  else if (own?.install_domain !== undefined && own.install_domain !== "session")
+    throw new Error(`contract firmware ${platform}: unknown install_domain ${own.install_domain}`);
   L.push(`#define TG_SCREEN_W ${device.screen.w}`);
   L.push(`#define TG_SCREEN_H ${device.screen.h}`);
   L.push("");

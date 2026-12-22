@@ -37,6 +37,9 @@ async function until(f: () => boolean, ms = 5000, what = "condition") {
 before(() => buildHostLink(REPO, LINK, "za530"));
 after(async () => { await killAll(procs); });
 
+// logs how core.link entered it (TG_TEST_ENTRY: what the device build does) and its arguments
+const FAKE_TGD = `#!/bin/sh\necho "$TG_TEST_ENTRY $@" >> "$TG_ROOT/tgd.log"\nexit 0\n`;
+
 // A root whose /dev/mem holds `word` at the za530 selinux_state address; an installed fake tgd that
 // logs each command and exits 0, so a command over the link runs it in-domain.
 function makeRoot(word = ARMED): { dir: string; env: NodeJS.ProcessEnv } {
@@ -45,7 +48,7 @@ function makeRoot(word = ARMED): { dir: string; env: NodeJS.ProcessEnv } {
   mkdirSync(join(version, "bin"), { recursive: true });
   mkdirSync(join(dir, "data/tinkerglass/log"), { recursive: true });
   mkdirSync(join(dir, "data/tinkerglass/state"), { recursive: true });
-  writeFileSync(join(version, "bin/tgd"), `#!/bin/sh\necho "$@" >> "$TG_ROOT/tgd.log"\nexit 0\n`, { mode: 0o755 });
+  writeFileSync(join(version, "bin/tgd"), FAKE_TGD, { mode: 0o755 });
   symlinkSync("v1-test", join(dir, "vendor/tinkerglass/current"));
   fakeMem(dir, { [STATE]: word });
   return { dir, env: { ...process.env, TG_ROOT: dir, TG_TEST_SELINUX_DENIED: "1" } };
@@ -105,6 +108,44 @@ describe("core.link --socket, session-domain access (za530)", { timeout: 60_000 
     await until(() => existsSync(join(r.dir, "tgd.log")), 5000, "tgd ran");
     assert.match(readFileSync(join(r.dir, "tgd.log"), "utf8"), /disarm/);
     assert.equal(enforceByte(r.dir), 0, "the command re-flipped the byte before running tgd");
+    await l.close();
+    await exited(p);
+  });
+
+  test("the /vendor writers run in the server's own domain; the rest enter the session's", async () => {
+    const r = makeRoot(ARMED);
+    const { p, link: l } = await serverLink(r);
+    await l.hello(Role.CLI, "tg test", 4000);
+    const log = () => (existsSync(join(r.dir, "tgd.log")) ? readFileSync(join(r.dir, "tgd.log"), "utf8") : "");
+    const stage = await l.newStage();
+    mkdirSync(join(r.dir, stage, "files/bin"), { recursive: true });
+    writeFileSync(join(r.dir, stage, "files/bin/tgd"), FAKE_TGD, { mode: 0o755 });
+    // the fake tgd writes no receipt or state: only how each command was run matters here
+    await l.commit(stage, false).catch(() => {});
+    await l.settle("v1-test", "0123abcd", false).catch(() => {});
+    await l.revert("v1-test", "0123abcd", "v0-test").catch(() => {});
+    await l.rollback().catch(() => {});
+    await l.uninstall(false).catch(() => {});
+    await l.setBoot(BootMode.OFF).catch(() => {});
+    await l.start().catch(() => {});
+    await until(() => /start --detach/.test(log()), 5000, "the start");
+    const entry = (cmd: string) => log().split("\n").find((line) => line.split(" ")[1] === cmd)?.split(" ")[0];
+    for (const cmd of ["commit", "settle", "revert", "rollback", "uninstall"]) assert.equal(entry(cmd), "server", cmd);
+    assert.equal(entry("disarm"), "shell", "boot start stays in the session's domain, through the shell");
+    assert.equal(entry("start"), "direct", "a start execs tgd into the session's domain");
+    await l.close();
+    await exited(p);
+  });
+
+  test("a /vendor writer needs no domain entry: a re-armed enforce byte is left alone", async () => {
+    const r = makeRoot(ARMED);
+    const { p, link: l } = await serverLink(r);
+    await l.hello(Role.CLI, "tg test", 4000);
+    const mem = join(r.dir, "dev/mem");
+    const buf = readFileSync(mem); buf[ENFORCE] = 1; writeFileSync(mem, buf);
+    await l.uninstall(false).catch(() => {});
+    assert.match(readFileSync(join(r.dir, "tgd.log"), "utf8"), /^server uninstall/m);
+    assert.equal(enforceByte(r.dir), 1, "no flip for a command that stays in the server's domain");
     await l.close();
     await exited(p);
   });
