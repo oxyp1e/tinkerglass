@@ -73,11 +73,14 @@ test("the device code gets the O4's values compile-time; the Goggles 3 header st
   assert.equal(/^#define TG_NO_PERSISTENT_INSTALL 1$/m.test(o4), !firmwareInfo(null, "za530").persistentInstall);
   assert.match(o4, /^#define TG_BOOT_TRIGGER_STANZA 1$/m);
   assert.match(o4, /^#define TG_BOOT_STANZA "\/vendor\/etc\/init\/init\.e3t\.usb\.rc"$/m);
+  assert.match(o4, /^#define TG_BOOT_STANZA_MARKER "\/vendor\/tinkerglass\/current\/bin\/tgd boot"$/m);
+  assert.match(o4, /^#define TG_LIMIT_BOOT_STANZA_BYTES 65536$/m);
   assert.match(o4, /^#define TG_USB_MODE_DEFAULT_OFF 1$/m);
   assert.match(o4, /^#define TG_RESCUE_USB_CONFIG_ADB "rndis,mass_storage,bulk,acm,adb"$/m);
   assert.doesNotMatch(o4, /TG_RESCUE_\w*TCP/, "the rescue core keeps root ADB on USB only");
   for (const h of [g3, n3]) {
     assert.doesNotMatch(h, /TG_HEADLESS|TG_SESSION_DOMAIN_ACCESS|TG_INSTALL_DOMAIN_SERVER|TG_REMOUNT_COMMAND|TG_NO_PERSISTENT_INSTALL|TG_BOOT_TRIGGER_STANZA|TG_BOOT_STANZA|TG_USB_MODE_DEFAULT_OFF|TG_RESCUE_/);
+    assert.doesNotMatch(h, /TG_LIMIT_BOOT_STANZA_BYTES/);
     assert.match(h, /^#define TG_BYPASS_KEY_CODE 158$/m);
     assert.match(h, /^#define TG_LIMIT_BOOT_ATTEMPTS_SAFE 2$/m);
     assert.match(h, /^#define TG_LIMIT_BOOT_ATTEMPTS_MAX 2$/m);

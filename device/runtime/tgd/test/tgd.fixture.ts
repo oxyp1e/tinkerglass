@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { linuxC } from "../../../../host/testing.ts";
 import { device } from "../../../../host/core/src/contract.ts";
+import firmware from "../../../../contract/firmware.json" with { type: "json" };
 import { fileURLToPath } from "node:url";
 import { buildHostTgd, fakeEnv, makeFakeRoot } from "./hostbuild.ts";
 import { describeLeftovers, killAll, leftovers, reap, tmpDir } from "../../../../host/leftovers.ts";
@@ -58,10 +59,13 @@ export function makeRoot(base = tmpdir()): Root {
   return { dir, env: fakeEnv(dir) };
 }
 
-/** The init file a stanza platform's boot start needs (contract boot_stanza), as openO4 plants it. */
-export function plantStanza(r: Root, path: string): void {
+/** The init file a stanza platform's boot start needs (contract boot_stanza): a stock file with
+ *  the stanza openO4 appends (its exec line holds the contract's boot_stanza_marker), or with
+ *  `body` alone in its place. */
+export function plantStanza(r: Root, path: string, body?: string): void {
   mkdirSync(join(r.dir, dirname(path)), { recursive: true });
-  writeFileSync(join(r.dir, path), "service tinkerglass /vendor/tinkerglass/current/bin/tgd boot\n");
+  const stanza = `service tinkerglass_boot ${firmware.platforms.za530.boot_stanza_marker}\n    disabled\n    oneshot\n    seclabel u:r:dji_services:s0\n`;
+  writeFileSync(join(r.dir, path), `on boot\n    start adbd\n\n${body ?? stanza}`);
 }
 
 export const withEnv = (r: Root, env: NodeJS.ProcessEnv): Root => ({ ...r, env: { ...r.env, ...env } });

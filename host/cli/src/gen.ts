@@ -27,6 +27,7 @@ interface PlatformContract {
   usb_mode?: boolean;
   boot_trigger?: string;
   boot_stanza?: string;
+  boot_stanza_marker?: string;
   rescue?: Record<string, string | number>;
   limits?: Record<string, number>;
   install_flat?: { vendor_prefix: string; loader: string; boot_rc: string; data_current: string };
@@ -142,10 +143,15 @@ export function genHeader(platform: string = targetPlatform()): string {
     L.push("/* no tinkerglass USB mode here (usb_mode false): tgd leaves it off at boot unless `tgd usb on` set it */",
       "#define TG_USB_MODE_DEFAULT_OFF 1", "");
   if (own?.boot_trigger === "vendor_init_stanza") {
-    if (!own.boot_stanza) throw new Error(`contract firmware ${platform}: boot_trigger vendor_init_stanza needs boot_stanza`);
+    if (!own.boot_stanza || !own.boot_stanza_marker || !own.limits?.boot_stanza_bytes)
+      throw new Error(`contract firmware ${platform}: boot_trigger vendor_init_stanza needs boot_stanza, boot_stanza_marker and limits.boot_stanza_bytes`);
+    // the stanza must exec the tgd this platform installs, or the marker check proves nothing
+    if (!own.boot_stanza_marker.includes(`${devicePaths.current}/${files.tgd} boot`))
+      throw new Error(`contract firmware ${platform}: boot_stanza_marker must run ${devicePaths.current}/${files.tgd} boot`);
     L.push("/* boot start is a permanent /vendor init stanza (boot_trigger): the armed flag alone gates it, no /cache trigger;",
-      " * arming needs the stanza's file (boot_stanza), which tinkerglass does not plant */",
-      "#define TG_BOOT_TRIGGER_STANZA 1", `#define TG_BOOT_STANZA ${str(own.boot_stanza)}`, "");
+      " * arming needs the stanza in its file (boot_stanza, a line with boot_stanza_marker), which tinkerglass does not plant */",
+      "#define TG_BOOT_TRIGGER_STANZA 1", `#define TG_BOOT_STANZA ${str(own.boot_stanza)}`,
+      `#define TG_BOOT_STANZA_MARKER ${str(own.boot_stanza_marker)}`, "");
   }
   else if (own?.boot_trigger !== undefined)
     throw new Error(`contract firmware ${platform}: unknown boot_trigger ${own.boot_trigger}`);

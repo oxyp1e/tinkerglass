@@ -1,11 +1,12 @@
 // Boot start through a permanent /vendor init stanza (the O4 Air Unit's tgd build:
 // platforms.za530.boot_trigger): arm and disarm only set the armed flag, never a /cache trigger,
-// and the stanza's `tgd boot` does nothing unless armed. Arming needs the stanza's file
-// (platforms.za530.boot_stanza), which openO4 plants, not tinkerglass.
+// and the stanza's `tgd boot` does nothing unless armed. Arming needs the stanza in its file
+// (platforms.za530.boot_stanza, a stock file openO4 appends to): a line that is not a comment with
+// boot_stanza_marker, read in the session domain.
 // Run: pnpm test (or tsx --test device/runtime/tgd/test/tgd-stanza.test.ts)
 import "./headless-platform.ts";
 import assert from "node:assert/strict";
-import { existsSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import firmware from "../../../../contract/firmware.json" with { type: "json" };
 import { FAKE_LINK, fakeMem } from "./hostbuild.ts";
@@ -53,6 +54,53 @@ describe("vendor init stanza boot start (za530)", () => {
     assert.equal(tgd(r, "safe", "off").ok, true);
     plantStanza(r, STANZA);
     assert.equal(tgd(r, "arm").ok, true, "arms once the stanza is there");
+  });
+
+  test("a stock file without the stanza is no trigger: arming refuses and names the marker", () => {
+    const r = makeRoot();
+    installed(r, false);
+    const MARKER = firmware.platforms.za530.boot_stanza_marker;
+    for (const body of [
+      "",                                                  // the stock file as DJI ships it
+      `# service tinkerglass_boot ${MARKER}\n`,             // commented out
+      `service tinkerglass_boot ${MARKER}x\n`,              // another program
+      "service tinkerglass_boot /data/tinkerglass/current/bin/tgd boot\n",
+    ]) {
+      plantStanza(r, STANZA, body);
+      assert.equal(triggerPresent(r), false, JSON.stringify(body));
+      assert.equal(tgd(r, "status").boot_trigger, false, "status: no trigger, not 'not readable'");
+      const a = tgd(r, "arm");
+      assert.equal(a.ok, false);
+      assert.match(String(a.error), /has no stanza that runs \/vendor\/tinkerglass\/current\/bin\/tgd boot.*openO4/);
+      assert.equal(armedFlag(r), false);
+    }
+    assert.match(String(tgd(r, "log").log), /boot stanza absent: .*has no stanza/);
+    plantStanza(r, STANZA, `service tinkerglass_boot ${MARKER}\r\n    disabled\r\n`);
+    assert.equal(tgd(r, "arm").ok, true, "a CRLF file with the stanza arms");
+  });
+
+  test("an unreadable stanza file is told apart from a missing stanza", () => {
+    const r = makeRoot();
+    installed(r, false);
+    mkdirSync(join(r.dir, STANZA), { recursive: true });   // open succeeds, read fails (EISDIR)
+    const st = tgd(r, "status");
+    assert.equal(st.boot_trigger, "not readable");
+    const a = tgd(r, "arm");
+    assert.equal(a.ok, false);
+    assert.match(String(a.error), /cannot read .*init\.e3t\.usb\.rc \(.+\), so its boot stanza cannot be checked/);
+    assert.match(String(tgd(r, "log").log), /boot stanza unreadable in \S+: cannot read/);
+    assert.equal(armedFlag(r), false);
+    assert.equal(tgd(r, "disarm").ok, true, "disarm never needs it");
+  });
+
+  test("a stanza file this user may not read reports EACCES", { skip: process.getuid?.() === 0 && "root reads any file" }, () => {
+    const r = makeRoot();
+    installed(r);
+    chmodSync(join(r.dir, STANZA), 0o000);
+    try {
+      assert.equal(tgd(r, "status").boot_trigger, "not readable");
+      assert.match(String(tgd(r, "arm").error), /\(Permission denied\)/);
+    } finally { chmodSync(join(r.dir, STANZA), 0o644); }
   });
 
   test("an armed unit whose stanza went missing still disarms and switches the kill switch", () => {
