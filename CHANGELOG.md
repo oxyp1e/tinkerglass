@@ -30,19 +30,27 @@ Newest first.
   script (another tool's), writing nothing (validated on hardware, 2026-12-24). The
   values that differ for the air unit live in `contract/firmware.json` `platforms.za530` (headless,
   bypass key, session access, the `/vendor` writers' domain and remount program, no tinkerglass USB
-  mode, no persistent install); the Goggles 3 and N3
+  mode); the Goggles 3 and N3
   behaviour is unchanged.
-  The new structure was validated on hardware on 2026-12-23 (01.00.0400, build 29696, charger
+  The RAM-session support was validated on hardware on 2026-12-23 (01.00.0400, build 29696, charger
   boot): the ADB unlock, core.link's own domain entry (once the connect check paces its probe after
   the enforce flip), the RAM commit's `/vendor` writers in `su` with their one-time mount point and
-  the `mount` fallback, the headless session and its reload, `tgd` service supervision, the hosts'
-  refusal of every persistent operation and the USB mode, and a power cycle back to stock; on
-  2026-12-24 a RAM try on a normal (battery) boot, healthy, and `tg reboot` back to stock. Still not
-  validated: the beacon fallback and the no-address refusal
-  (see [docs/safety.md](docs/safety.md)). Sessions run from RAM only: a persistent `/vendor` install
-  and boot start on the air unit are not part of this support: `tg` and the app refuse them, rollback
-  and uninstall there before anything reaches the unit, and the device build plants no boot trigger,
-  refuses `tgd arm` and starts no session from `tgd boot`.
+  the `mount` fallback, the headless session and its reload, `tgd` service supervision, the USB-mode
+  refusal, and a power cycle back to stock; on 2026-12-24 a RAM try on a normal (battery) boot,
+  healthy, and `tg reboot` back to stock. The opt-in persistent install and start at power-on (next
+  entry) were not part of that bench and stay **host-tested only**; still not validated either: the
+  beacon fallback and the no-address refusal
+  (see [docs/safety.md](docs/safety.md)).
+- **O4 Air Unit: opt-in persistent install and start at power-on** behind a recovery ladder. An
+  install never arms it; `tg boot on` from the CLI does, on a unit whose permanent `/vendor` init
+  stanza runs `tgd boot` (planted by openO4, not tinkerglass, a prerequisite), and arm and disarm
+  only set the flag. `tg`, the app and `tgd` refuse to arm while the stanza's file is missing.
+  From 3 failed boot starts in a row the next boots run safe mode (core processes, no mod services),
+  from 5 boot start pauses; `core.rescue` keeps root ADB up on USB only (no TCP port) in every band.
+  The tinkerglass USB mode stays off at boot. The values are `platforms.za530` contract values
+  (`limits`, `boot_trigger`, `boot_stanza`, `rescue`). Validated on one unit on the earlier structure, **host-tested only** in this one
+  ([docs/safety.md](docs/safety.md)).
+- The boot-attempt counter is a fixed-size record updated in place, so it advances on a full `/data`.
 - The check for other mods before an install skips the stock `/vendor/etc/init` files of the
   connected platform (contract `stock_vendor_init`, the O4's three; none on the Goggles), so it no
   longer refuses every install on a stock O4. Any other file there still blocks.
@@ -81,8 +89,8 @@ Newest first.
 
 ### Tooling
 
-- `tg dev build` leaves out a mod whose `platforms` do not list the target, so a full
-  `--platform=za530` (or `zv300`) build carries only the mods that can run there.
+- `tg dev build` leaves out a mod or core module whose `platforms` do not list the target, so a full
+  `--platform=za530` (or `zv300`) build carries only what can run there.
 - `tg dev check`: static N3 (and G3) compatibility checker for mods — manifest platform/SDK
   ranges, N3 source rules (hard-coded paths, SELinux/kernel-memory access, `/vendor` writes,
   data-tree exec, USB mode, G3 symbols) and built ELF artifacts (architecture, dependencies,

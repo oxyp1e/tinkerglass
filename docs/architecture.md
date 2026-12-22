@@ -114,7 +114,7 @@ power-on differ, so the host has a backend for each layout: the versioned one is
 [install.ts](../host/core/src/install.ts), the flat one
 [flatbackend.ts](../host/core/src/flatbackend.ts). [backend.ts](../host/core/src/backend.ts) picks one
 from the firmware contract and says which parts the goggles have (a RAM try, the USB mode, a
-rollback, a persistent install; the O4 Air Unit has RAM sessions only): `tg` and the web app ask that and never look at the layout, so a change for one model
+rollback, a persistent install): `tg` and the web app ask that and never look at the layout, so a change for one model
 stays out of the other's code.
 
 Sessions, boot start, the kill switch, status, log and settings are `tgd`'s on both. For the flat layout
@@ -157,6 +157,7 @@ started it. Which domain a part runs in depends on who started `tgd`:
 | loader, `core.display`, `core.menu`, mod libraries (`background`, `sounds`) | inside that `dji_glasses` | `LD_PRELOAD` (loader first) | same as the UI | same as the UI |
 | apps: `core.settings` (`tinkerglass_settings`), PC Display (`pcdisplay_bridge`) | their own processes, children of `dji_glasses` | `core.menu` (fork/exec, own session, no `LD_PRELOAD`) | `dji_services` | `dji_services` |
 | hub (`tinkerglass_hub`, core.hub) | its own process, child of `tgd` | `tgd` (with the session, right after the UI; restarted with a backoff; stopped with the session) | `dji_services` | `dji_services` |
+| rescue (`tinkerglass_rescue`, core.rescue; O4 Air Unit only) | its own process, child of `tgd` | `tgd` (like the hub, in every band of the recovery ladder, safe mode included) | `dji_services` | `dji_services` |
 | the hub's IMU helper and stopper | the hub binary again (fork + exec); the helper in its own session | the hub (helper while the IMU has subscribers, stopper after a helper died); `tgd` (stopper at the end of a session that left the IMU marker) | same as the hub | same as the hub |
 | `tinkerglass_hub -Z`, `pcdisplay_bridge -Z` by hand | short-lived | the ADB shell (eyepiece-pc's safety stop) | — | `su` |
 | stock UI | `dji_glasses` | init (`dji.glasses_service=1`) | `dji_services`; `tgd` stops it for a session and starts it again after | same |

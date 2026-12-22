@@ -15,10 +15,10 @@ with `tg dev build --platform=za530` and is not part of a release. Pairing goggl
 | Sound | Piezo buzzer | Piezo buzzer, no speaker or headphone output observed | Unverified |
 | Head tracking | MCU attitude stream through the hub | M7 MCU present, standalone head tracking unverified | No headset |
 | SELinux during a session | Permissive | Enforcing | Enforcing; the host server and the `tgd` commands work in the `dji_services` domain, the `/vendor` writers (a RAM install's commit included) in the root ADB shell's `su` |
-| Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Not yet: RAM sessions only; hosts refuse a persistent install, its rollback and uninstall (contract `persistent_install: false`); it comes separately, with its recovery ladder |
+| Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Opt-in: versioned directories under `/vendor/tinkerglass`, written over ADB only (contract `install_domain`) |
 | Try until restart | Available | Unavailable | Available (RAM sessions) |
-| Start at power-on | Optional | Optional, off after installation | Unavailable (hosts and `tgd` refuse it) |
-| tinkerglass USB mode | Available | Unavailable | Unavailable (not validated; hosts refuse it) |
+| Start at power-on | Optional | Optional, off after installation | Opt-in, never armed by an install: armed with `tg boot on` from the CLI, and refused while the `/vendor` init stanza that runs `tgd boot` is missing (contract `boot_stanza`; openO4 plants it, tinkerglass does not); safe mode after 3 failed starts, pause after 5 ([safety](safety.md)) |
+| tinkerglass USB mode | Available | Unavailable | Unavailable (not validated; hosts refuse it, and `tgd` leaves it off at boot) |
 | Stock `/vendor/etc/init` files | None | None | Three (contract `stock_vendor_init`); the check for other mods skips them by name |
 
 ## Porting a mod
