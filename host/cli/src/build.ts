@@ -150,14 +150,14 @@ export function discoverMods(root: string): { dir: string; manifest: Manifest }[
 
 /** The mods a bundle carries: alpha ones only when asked for (--experimental, or
  * --only naming the mod), and --only leaves out every optional mod it does not name. What a
- * carried mod requires comes with it, or the bundle could not be installed. A schema-3 mod
+ * carried mod requires comes with it, or the bundle could not be installed. A mod or core
  * whose platforms leave out the target is not built: its contract has no values for it. */
 export function modsForBuild<T extends { manifest: Manifest }>(
   mods: T[],
   opts: { only?: string[]; experimental?: boolean; localIds?: string[]; platform?: string } = {},
 ): T[] {
   const platform = opts.platform ?? targetPlatform();
-  const fits = (manifest: Manifest) => manifest.schema !== 3 || !manifest.platforms || supportsPlatform(manifest, platform);
+  const fits = (manifest: Manifest) => !manifest.platforms || supportsPlatform(manifest, platform);
   const candidates = mods.filter(({ manifest }) => fits(manifest));
   const byId = new Map(candidates.map((m) => [m.manifest.id, m.manifest]));
   const carried = new Set( candidates.filter(({ manifest }) =>

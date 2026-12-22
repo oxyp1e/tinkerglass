@@ -1,6 +1,6 @@
 /*
- * The core processes under tgd: the hub (core.hub), the link (core.link) and the services mods
- * declare (mod.json service.run, index `service` records). Each is started
+ * The core processes under tgd: the hub (core.hub), the link (core.link), the rescue (core.rescue,
+ * air units) and the services mods declare (mod.json service.run, index `service` records). Each is started
  * with the session, restarted with a backoff when it dies, and stopped at the end of the session.
  *
  * Nothing here may delay or endanger the UI: they start after dji_glasses was spawned, a start
@@ -64,11 +64,14 @@ void cores_setup(tgd_cores *s, const char *version_dir, const idx_t *x) {
     core_setup(&s->c[0], "hub", NULL, TG_FILE_HUB, 1, 0, version_dir, x);
     /* the link reads the version's menu file (the apps it may start) */
     core_setup(&s->c[1], "link", NULL, TG_FILE_LINK, 0, 1, version_dir, x);
-    s->n = 2;
+    /* core.rescue (only planned where the platform has one) keeps root ADB up in every band */
+    core_setup(&s->c[2], "rescue", NULL, TG_FILE_RESCUE, 0, 0, version_dir, x);
+    s->n = 3;
     if (g_safe_mode && x->nservices) tgc_log('W', "tgd", "safe mode: %d mod service(s) held back", x->nservices);
     for (int i = 0; !g_safe_mode && i < x->nservices && s->n < TGD_CORES; i++) {
         /* the hub and the link run above, with their arguments: a second copy would only fail */
-        if (!strcmp(x->services[i].path, TG_FILE_HUB) || !strcmp(x->services[i].path, TG_FILE_LINK)) {
+        if (!strcmp(x->services[i].path, TG_FILE_HUB) || !strcmp(x->services[i].path, TG_FILE_LINK) ||
+            !strcmp(x->services[i].path, TG_FILE_RESCUE)) {
             tgc_log('W', "tgd", "%s: service %s is a core process; not started twice", x->services[i].id, x->services[i].path);
             continue;
         }

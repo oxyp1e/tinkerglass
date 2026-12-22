@@ -90,6 +90,18 @@
       "boot_trigger": "vendor_init_stanza",
       "$comment_boot_stanza": "The init file whose stanza runs tgd boot at every boot (TG_BOOT_STANZA). openO4 plants it, tinkerglass does not; tgd and the hosts refuse to arm boot start while it is missing, and tgd status reports it as the boot trigger. Disarm never needs it.",
       "boot_stanza": "/vendor/etc/init/init.e3t.usb.rc",
+      "$comment_rescue": "core.rescue, run in every session band (safe mode too): the root ADB of a unit whose boot start is armed, the way back in when nothing else is. It sets service.adb.root, keeps ADB on USB only (no TCP port), and only when adbd is not running switches sys.usb.config to usb_config_adb (back to usb_config_plain when ADB does not come up within bringup_s). The procedure and values of the hardware-validated rescue on 01.00.0400 (docs/safety.md); properties go through the stock programs, run without a shell (the session domain may not exec one).",
+      "rescue": {
+        "setprop": "/system/bin/setprop",
+        "getprop": "/system/bin/getprop",
+        "adb": "/system/bin/adb",
+        "usb_config_adb": "rndis,mass_storage,bulk,acm,adb",
+        "usb_config_plain": "rndis,mass_storage,bulk,acm",
+        "settle_s": 10,
+        "unbind_s": 2,
+        "bringup_s": 25,
+        "monitor_s": 15
+      },
     "$comment_persistent_install": "persistent_install false: a persistent /vendor install from dji_services is not established on this unit and it has no recovery floor, so hosts refuse install, boot start, rollback and uninstall; sessions run from RAM only (tg dev push). The device build (TG_NO_PERSISTENT_INSTALL) refuses to arm too and its tgd boot starts no session; disarm and the kill switch keep working.",
     "persistent_install": false,
       "$comment_session_access": "domain: clearing the enforce byte is no lasting permissive switch here; it changes getenforce, the AVC keeps enforcing elsewhere and the kernel sets the byte again. A boot still clears it once, as the earlier procedure did. The host's server (TG_SESSION_DOMAIN_ACCESS) runs its tgd commands in init.session_domain (the /vendor writers excepted, see install_domain), clearing the byte (selinux_state below) and retrying when the domain cannot be entered yet, and refuses with enforcing when it never can. The SELinux behaviour and the runcon procedure were measured on 01.00.0400 (build 29696); core.link's in-process entry that replaces runcon is validated on hardware (2026-12-23, build 29696, charger boot), once the connect check paces its domain probes after the enforce flip (docs/safety.md).",

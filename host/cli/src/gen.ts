@@ -27,6 +27,7 @@ interface PlatformContract {
   usb_mode?: boolean;
   boot_trigger?: string;
   boot_stanza?: string;
+  rescue?: Record<string, string | number>;
   limits?: Record<string, number>;
   install_flat?: { vendor_prefix: string; loader: string; boot_rc: string; data_current: string };
 }
@@ -132,6 +133,11 @@ export function genHeader(platform: string = targetPlatform()): string {
       " * must never plant or keep a /cache boot trigger, whatever a leftover armed flag says (boot.c); tgd arm",
       " * refuses and tgd boot starts no session (tgd.c, session.c) */",
       "#define TG_NO_PERSISTENT_INSTALL 1", "");
+  if (own?.rescue) {
+    L.push("/* core.rescue's procedure (rescue): this platform runs it in every session band */");
+    for (const [k, v] of Object.entries(own.rescue)) if (!k.startsWith("$")) L.push(`#define TG_RESCUE_${up(k)} ${typeof v === "number" ? v : str(v)}`);
+    L.push("");
+  }
   if (own?.usb_mode === false)
     L.push("/* no tinkerglass USB mode here (usb_mode false): tgd leaves it off at boot unless `tgd usb on` set it */",
       "#define TG_USB_MODE_DEFAULT_OFF 1", "");

@@ -105,6 +105,7 @@
     "hub_lock": "hub/hub.lock",
     "hub_imu_on": "hub/imu_on",
     "link": "core/bin/tinkerglass_link",
+    "rescue": "core/bin/tinkerglass_rescue",
     "link_lock": "link/link.lock",
     "app_ready": "ready",
     "$stream_socket": "In a mod's run dir: a mod that offers a link stream listens there (tg_stream.h); core.link connects once per StreamOpen naming the mod and relays the stream's bytes both ways.",

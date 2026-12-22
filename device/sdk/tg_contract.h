@@ -104,6 +104,7 @@
 #define TG_FILE_HUB_LOCK "hub/hub.lock"
 #define TG_FILE_HUB_IMU_ON "hub/imu_on"
 #define TG_FILE_LINK "core/bin/tinkerglass_link"
+#define TG_FILE_RESCUE "core/bin/tinkerglass_rescue"
 #define TG_FILE_LINK_LOCK "link/link.lock"
 #define TG_FILE_APP_READY "ready"
 #define TG_FILE_STREAM_SOCKET "stream.sock"

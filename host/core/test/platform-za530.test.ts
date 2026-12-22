@@ -1,6 +1,7 @@
 // The O4 Air Unit (za530) as contract/firmware.json declares it: pinned firmware only, its values as
 // flags (headless, bypass key, session access), and the same entry read by the C header and hosts.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { genHeader } from "../../cli/src/gen.ts";
 import type { Bundle, BundleMod } from "../src/bundle.ts";
@@ -73,8 +74,10 @@ test("the device code gets the O4's values compile-time; the Goggles 3 header st
   assert.match(o4, /^#define TG_BOOT_TRIGGER_STANZA 1$/m);
   assert.match(o4, /^#define TG_BOOT_STANZA "\/vendor\/etc\/init\/init\.e3t\.usb\.rc"$/m);
   assert.match(o4, /^#define TG_USB_MODE_DEFAULT_OFF 1$/m);
+  assert.match(o4, /^#define TG_RESCUE_USB_CONFIG_ADB "rndis,mass_storage,bulk,acm,adb"$/m);
+  assert.doesNotMatch(o4, /TG_RESCUE_\w*TCP/, "the rescue core keeps root ADB on USB only");
   for (const h of [g3, n3]) {
-    assert.doesNotMatch(h, /TG_HEADLESS|TG_SESSION_DOMAIN_ACCESS|TG_INSTALL_DOMAIN_SERVER|TG_REMOUNT_COMMAND|TG_NO_PERSISTENT_INSTALL|TG_BOOT_TRIGGER_STANZA|TG_BOOT_STANZA|TG_USB_MODE_DEFAULT_OFF/);
+    assert.doesNotMatch(h, /TG_HEADLESS|TG_SESSION_DOMAIN_ACCESS|TG_INSTALL_DOMAIN_SERVER|TG_REMOUNT_COMMAND|TG_NO_PERSISTENT_INSTALL|TG_BOOT_TRIGGER_STANZA|TG_BOOT_STANZA|TG_USB_MODE_DEFAULT_OFF|TG_RESCUE_/);
     assert.match(h, /^#define TG_BYPASS_KEY_CODE 158$/m);
     assert.match(h, /^#define TG_LIMIT_BOOT_ATTEMPTS_SAFE 2$/m);
     assert.match(h, /^#define TG_LIMIT_BOOT_ATTEMPTS_MAX 2$/m);
@@ -94,11 +97,11 @@ test("the O4 is named by its product property, its USB product name or its beaco
 test("a headless platform plans only the core modules that list it", () => {
   const b = bundleOf([
     core("core.display", ["zv902", "zv300"]), core("core.menu", ["zv902", "zv300"]),
-    core("core.link", ["zv902", "zv300", "za530"]), core("core.other"),
+    core("core.link", ["zv902", "zv300", "za530"]), core("core.rescue", ["za530"]), core("core.other"),
   ]);
-  assert.deepEqual(resolveSelection(b, [], "01.00.0400", "za530").mods.map((m) => m.manifest.id).sort(), ["core.link", "core.other"]);
+  assert.deepEqual(resolveSelection(b, [], "01.00.0400", "za530").mods.map((m) => m.manifest.id).sort(), ["core.link", "core.other", "core.rescue"]);
   assert.deepEqual(resolveSelection(b, [], "01.00.1600", "zv902").mods.map((m) => m.manifest.id).sort(),
-    ["core.display", "core.link", "core.menu", "core.other"], "the Goggles 3 keep every core module");
+    ["core.display", "core.link", "core.menu", "core.other"], "the Goggles 3 keep their core modules, not the O4's rescue");
   const g3Only: BundleMod = {
     manifest: validateManifest({ schema: 2, id: "g3_only", name: "G3 only", version: "1.0.0", summary: "x", default: true, platforms: ["zv902"], build: { preload: { src: ["a.c"] } } }),
     files: [],
@@ -111,4 +114,11 @@ test("a headless platform plans only the core modules that list it", () => {
     files: [],
   };
   assert.equal(resolveSelection(bundleOf([legacy]), ["legacy"], "01.00.0400", "za530").mods.length, 1);
+});
+
+test("the O4's rescue core enables root ADB on USB only, never on a TCP port", () => {
+  const rescue = (firmware.platforms as Record<string, { rescue?: Record<string, unknown> }>).za530.rescue ?? {};
+  assert.deepEqual(Object.keys(rescue).filter((k) => /tcp/i.test(k)), []);
+  const src = readFileSync(new URL("../../../device/core/rescue/rescue.c", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /adb\.tcp|tcpip/);
 });

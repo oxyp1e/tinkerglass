@@ -10,13 +10,14 @@ import firmware from "../../../../contract/firmware.json" with { type: "json" };
 import { FAKE_LINK, fakeMem } from "./hostbuild.ts";
 import { PLATFORM, makeRoot, plantStanza, stage, tgd, read, until, session, exited, describe, test, type Root } from "./tgd.fixture.ts";
 
+const RESCUE = ["#!/bin/sh", 'echo "start pid=$$" >> "$TG_ROOT/rescue.log"', "trap 'exit 0' TERM", 'while [ -d "$TG_ROOT" ]; do sleep 0.05; done', ""].join("\n");
 const SVC = ["#!/bin/sh", 'mkdir -p "$TG_RUN_DIR"', 'touch "$TG_RUN_DIR/started"', "trap 'exit 0' TERM", "while true; do sleep 1; done", ""].join("\n");
 const { boot_attempts_safe: SAFE, boot_attempts_max: MAX } = firmware.platforms.za530.limits;
 
 describe("recovery ladder (za530)", () => {
   function armed(r: Root, attempts: number) {
     fakeMem(r.dir, { [Number(firmware.platforms.za530.selinux_state[0])]: 0x01000100 });   // the boot switch flips it
-    assert.equal(tgd(r, "commit", stage(r, { link: FAKE_LINK, services: { demo_svc: SVC } })).ok, true);
+    assert.equal(tgd(r, "commit", stage(r, { link: FAKE_LINK, rescue: RESCUE, services: { demo_svc: SVC } })).ok, true);
     plantStanza(r, firmware.platforms.za530.boot_stanza);
     assert.equal(tgd(r, "arm").ok, true);
     writeFileSync(join(r.dir, "data/tinkerglass/state/attempts"), `${attempts}\n`);
@@ -39,6 +40,7 @@ describe("recovery ladder (za530)", () => {
     await until(() => started(r));
     await until(() => healthy(r));
     assert.doesNotMatch(lastBoot(r), /safe mode/);
+    assert.match(read(r, "rescue.log"), /^start pid=\d+/m, "the rescue core runs in a full session too");
     assert.equal(tgd(r, "stop").ok, true);
     await exited(c);
   });
@@ -51,6 +53,8 @@ describe("recovery ladder (za530)", () => {
     assert.match(read(r, "data/tinkerglass/log/tinkerglass.log"), /safe mode \(core processes only, mod services off\)/);
     assert.match(read(r, "data/tinkerglass/log/tinkerglass.log"), /safe mode: 1 mod service\(s\) held back/);
     assert.match(read(r, "link.log"), /^start pid=\d+ dir=/m, "the link core runs in safe mode");
+    assert.match(read(r, "rescue.log"), /^start pid=\d+/m, "the rescue core runs in safe mode");
+    assert.match(read(r, "data/tinkerglass/log/tinkerglass.log"), /healthy \(headless.* rescue=running/, "and counts for health");
     assert.equal(started(r), false, "the mod service is held back");
     assert.equal(read(r, "data/tinkerglass/state/attempts").trim(), "0", "the healthy safe-mode start gave the attempt back");
     assert.equal(tgd(r, "stop").ok, true);
