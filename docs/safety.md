@@ -160,6 +160,8 @@ changes getenforce, the kernel sets it again), and the session-domain procedure 
 **host-tested only**: core.link now enters the domain itself (it writes `/proc/self/attr/exec`
 where the host ran `runcon`, through the shell, or into the installed `tgd` for a start and the USB
 switch, as `runcon` did), and a headless reload is told apart by the session's start time.
+Sessions run from RAM only: a persistent `/vendor` install from `dji_services` is not established
+on this unit, and neither it nor boot start is part of this support.
 
 | Item | Status |
 |---|---|

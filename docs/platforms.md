@@ -3,8 +3,7 @@
 Use the detected platform ID when selecting a bundle or declaring a mod's
 supported firmware. The [firmware contract](../contract/firmware.json) determines
 what this build supports. The O4 column is the **air unit**: its bundle builds
-with `tg dev build --platform=za530` (or `--experimental`) and is not part of a
-release. Pairing goggles with an O4 aircraft does not change their platform.
+with `tg dev build --platform=za530` and is not part of a release. Pairing goggles with an O4 aircraft does not change their platform.
 
 | Feature | Goggles 3 (`zv902`) | Goggles N3 (`zv300`) | O4 Air Unit (`za530`, experimental) |
 |---|---|---|---|
@@ -16,7 +15,7 @@ release. Pairing goggles with an O4 aircraft does not change their platform.
 | Sound | Piezo buzzer | Piezo buzzer, no speaker or headphone output observed | Unverified |
 | Head tracking | MCU attitude stream through the hub | M7 MCU present, standalone head tracking unverified | No headset |
 | SELinux during a session | Permissive | Enforcing | Enforcing; the host server and every `tgd` command work in the `dji_services` domain |
-| Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Versioned directories under `/vendor/tinkerglass` |
+| Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Not yet: RAM sessions only; a persistent install comes separately (the `/vendor` remount from `dji_services` is not established on hardware) |
 | Try until restart | Available | Unavailable | Available (RAM sessions) |
 | Start at power-on | Optional | Optional, off after installation | Unavailable |
 | tinkerglass USB mode | Available | Unavailable | Unavailable (not validated; hosts refuse it) |

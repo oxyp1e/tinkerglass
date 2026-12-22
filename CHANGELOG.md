@@ -14,7 +14,7 @@ Newest first.
 ### O4 Air Unit (experimental)
 
 - Experimental DJI O4 Air Unit (`za530`, firmware `01.00.0400`) support, built only with
-  `tg dev build --platform=za530` (or `--experimental`) and never part of a release. The air unit
+  `tg dev build --platform=za530` and never part of a release. The air unit
   has no screen: `tgd` runs a **headless session** that supervises the core processes and declared
   services only and is healthy while every one of them runs. Its host control server
   (`tinkerglass_link --socket`) and every `tgd` command work in the `dji_services` **domain** while
@@ -26,13 +26,16 @@ Newest first.
   bypass key, session access, no tinkerglass USB mode); the Goggles 3 and N3 behaviour is unchanged.
   The ADB unlock and the SELinux procedure were validated on hardware on the earlier project
   structure; core.link's own domain entry and the headless session are new here and
-  **host-tested only** (see [docs/safety.md](docs/safety.md)).
+  **host-tested only** (see [docs/safety.md](docs/safety.md)). Sessions run from RAM only: a
+  persistent `/vendor` install and boot start on the air unit are not part of this support.
 - Mods and `tgd` can declare a long-running **service** (`service { run }` in `mod.json`): `tgd`
   starts it after the core processes, gives it the mod's run/data/config paths and stops it with the
   session; the goggles supervise a bounded number (`device.json` `limits.max_services`).
 
 ### Tooling
 
+- `tg dev build` leaves out a mod whose `platforms` do not list the target, so a full
+  `--platform=za530` (or `zv300`) build carries only the mods that can run there.
 - `tg dev check`: static N3 (and G3) compatibility checker for mods — manifest platform/SDK
   ranges, N3 source rules (hard-coded paths, SELinux/kernel-memory access, `/vendor` writes,
   data-tree exec, USB mode, G3 symbols) and built ELF artifacts (architecture, dependencies,
