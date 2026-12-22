@@ -130,6 +130,27 @@ test("the O4 keeps uninstall and start at power-on on, off and never (the kill s
   assert.notDeepEqual(touched, [], "the uninstall went on to the unit");
 });
 
+test("the O4 refuses to arm while its boot stanza is missing; off and never still go through", async () => {
+  const fw = firmwareInfo("01.00.0400", "za530"), o4 = backendOf(fw);
+  assert.equal(fw.bootStanza, "/vendor/etc/init/init.e3t.usb.rc");
+  const goggles = (trigger: boolean) => {
+    const modes: number[] = [];
+    const g = { status: async () => ({ ram: false, boot_trigger: trigger }), link: { setBoot: async (m: number) => { modes.push(m); return { message: "ok" }; } } } as unknown as LinkGoggles;
+    return { g, modes };
+  };
+  const missing = goggles(false);
+  await assert.rejects(o4.setBootMode(missing.g, "on", {}), /init\.e3t\.usb\.rc, the init stanza that runs tgd boot .*comes from openO4/);
+  for (const mode of ["off", "never"] as const) assert.equal(await o4.setBootMode(missing.g, mode, {}), "ok");
+  assert.deepEqual(missing.modes, [LinkBootMode.OFF, LinkBootMode.NEVER], "no arm request reached the unit");
+  const present = goggles(true);
+  assert.equal(await o4.setBootMode(present.g, "on", {}), "ok");
+  assert.deepEqual(present.modes, [LinkBootMode.ON]);
+  // the Goggles 3 plant their trigger when armed: a missing one is no reason to refuse there
+  const g3 = goggles(false);
+  assert.equal(firmwareInfo("01.00.1600", "zv902").bootStanza, null);
+  assert.equal(await backendOf(firmwareInfo("01.00.1600", "zv902")).setBootMode(g3.g, "on", {}), "ok");
+});
+
 test("the O4's RAM and persistent installs go on to the versioned install, as the Goggles 3's", async () => {
   // a bundle for other goggles stops in the versioned install's first check: past any refusal
   const o = { log: () => {}, service: async () => { throw new Error("opened the service channel"); } };

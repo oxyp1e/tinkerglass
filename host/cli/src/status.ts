@@ -84,7 +84,7 @@ export function statusText(s: TgdStatus | null, fw: FirmwareInfo, style: StatusS
   else if (!s.armed) row("boot start", s.boot_start_installed ? tag("off", "installed, not armed") : tag("off", "off"));
   else {
     const notes = [
-      ...(s.boot_trigger === false ? ["NO TRIGGER planted: tg boot on"] : []),
+      ...(s.boot_trigger === false ? [fw.bootStanza ? `NO BOOT STANZA: ${fw.bootStanza} is missing (it comes from openO4)` : "NO TRIGGER planted: tg boot on"] : []),
       ...(bootStartSafe(s, fw.bootAttemptsSafe) ? [`safe mode from the next boot: ${bootStartSafe(s, fw.bootAttemptsSafe)}`] : []),
       ...(s.ram ? ["from the /vendor install; the temporary install has no boot rc"] : []),
     ];

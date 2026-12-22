@@ -61,6 +61,8 @@ interface PlatformFirmware {
   persistent_install?: boolean;
   /** file names in /vendor/etc/init that the platform's stock firmware ships (names only) */
   stock_vendor_init?: string[];
+  /** the init file whose stanza runs tgd boot (boot_trigger vendor_init_stanza); arming needs it */
+  boot_stanza?: string;
   /** the platform's own device.json limits (zv300's UI timings, the O4's recovery ladder) */
   limits?: Record<string, number>;
   /** evdev code of the key held at power-on for a stock boot, when not device.json's bypass_key */
@@ -140,6 +142,9 @@ export interface FirmwareInfo {
   /** whether init on this firmware reads our .rc (boot start possible) */
   bootStart: boolean;
   bootStartNote?: string;
+  /** the init file that must exist before boot start is armed (contract boot_stanza, a stanza
+   *  tinkerglass does not plant), else null */
+  bootStanza: string | null;
   /** no screen and no stock UI (an air unit): the session runs core processes and services only */
   headless: boolean;
   /** whether the platform has the tinkerglass USB mode (contract usb_mode, default true) */
@@ -181,6 +186,7 @@ export function firmwareInfo(version: string | null, platform: string = targetPl
     flat: p?.install_flat ?? null,
     bootStart: e?.boot_start === true,
     bootStartNote: e ? e.boot_start_note : "untested firmware",
+    bootStanza: p?.boot_stanza ?? null,
     headless: p?.headless === true,
     usbMode: p?.usb_mode !== false,
     persistentInstall: p?.persistent_install !== false,

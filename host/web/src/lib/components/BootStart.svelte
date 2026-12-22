@@ -11,7 +11,7 @@
   const note = $derived(bootStartNote("here", app.fw ?? undefined));
   const s = $derived(app.status);
   const bs = $derived(app.bootState);
-  const pause = $derived(bootStartPause(s));
+  const pause = $derived(bootStartPause(s, app.fw?.bootStanza));
   const safe = $derived(bootStartSafe(s, app.fw?.bootAttemptsSafe));
   const failed = $derived(failedStarts(s));
   const lb = $derived(lastBoot(s));

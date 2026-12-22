@@ -56,14 +56,16 @@ export function failedStarts(s: TgdStatus | null): number {
   return Math.max(0, s.attempts - (boot ? 1 : 0));
 }
 
-/** Why an armed boot start does nothing until it is switched on again; null when it will run. */
-export function bootStartPause(s: TgdStatus | null): string | null {
+/** Why an armed boot start does nothing until it is switched on again; null when it will run.
+ *  `bootStanza`: the platform's contract boot_stanza, whose file is its boot trigger. */
+export function bootStartPause(s: TgdStatus | null, bootStanza?: string | null): string | null {
   if (!s?.armed) return null;
   const failed = failedStarts(s);
   if (failed >= s.attempts_max)
     return `${count(failed)} starts in a row didn't run ${device.limits.health_check_s} s without trouble`;
   if (s.build.installed && s.build.current !== s.build.installed) return "the goggles' firmware changed since the install";
-  if (s.boot_trigger === false) return "the boot trigger is missing (DJI cleared the cache or updated the goggles)";
+  if (s.boot_trigger === false)
+    return bootStanza ? `${bootStanza} is missing (the init stanza comes from openO4)` : "the boot trigger is missing (DJI cleared the cache or updated the goggles)";
   return null;
 }
 

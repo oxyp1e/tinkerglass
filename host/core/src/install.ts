@@ -434,12 +434,19 @@ export type BootMode = "on" | "off" | "never";
 export const BOOT_MODES: readonly BootMode[] = ["on", "off", "never"];
 
 /** Set the start at power-on; core.link orders tgd's arm, disarm and safe on|off so that no step
- *  in between opens anything. "never" over the USB link ends the link with the session. `fw`: the
- *  platform's facts, for the device's name (the Goggles' without). */
+ *  in between opens anything. "never" over the USB link ends the link with the session. */
+/** Why arming fails on a unit whose boot start is an init stanza tinkerglass does not plant. */
+export const stanzaMissing = (path: string) =>
+  `start at power-on needs ${path}, the init stanza that runs tgd boot at every boot; it comes from openO4, tinkerglass does not plant it`;
+
+/** `fw`: the platform's facts: its contract boot_stanza, for which arming is refused while the
+ *  status says it is missing (tgd refuses too), and the device's name (the Goggles' without). */
 export async function setBootMode(g: LinkGoggles, mode: BootMode, detail?: OnProgress, fw?: FirmwareInfo): Promise<string> {
+  const s = mode === "on" ? await g.status().catch(() => null) : null;
   // a RAM try hides the installed boot rc: arming waits for the real install to be current again
-  if (mode === "on" && (await g.status().catch(() => null))?.ram)
+  if (s?.ram)
     throw new Error(`a temporary install is running: end it first (restart ${deviceWords(fw).the}, or tg dev push --undo), then turn start at power-on on`);
+  if (fw?.bootStanza && s?.boot_trigger === false) throw new Error(stanzaMissing(fw.bootStanza));
   const m = mode === "on" ? LinkBootMode.ON : mode === "off" ? LinkBootMode.OFF : LinkBootMode.NEVER;
   return (await g.link.setBoot(m, detail)).message;
 }

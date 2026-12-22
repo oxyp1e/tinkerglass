@@ -66,11 +66,11 @@ const versionedBackend: Backend = {
 };
 
 /** The backend for this firmware; the versioned one while the firmware is not known. A versioned
- *  platform's own values (contract usb_mode, headless, persistent_install) adjust its parts and its
- *  reload. */
+ *  platform's own values (contract usb_mode, headless, persistent_install, boot_stanza) adjust its
+ *  parts, its reload and its arming. */
 export function backendOf(fw: FirmwareInfo | null | undefined): Backend {
   if (fw?.installLayout === "vendor_flat") return flatBackend(fw);
-  if (!fw || (fw.usbMode && !fw.headless && fw.persistentInstall)) return versionedBackend;
+  if (!fw || (fw.usbMode && !fw.headless && fw.persistentInstall && !fw.bootStanza)) return versionedBackend;
   const headless = fw.headless;
   const b: Backend = {
     ...versionedBackend, usbMode: fw.usbMode, reload: (g, o) => reloadSession(g, o, startSession, headless),
