@@ -114,7 +114,7 @@ power-on differ, so the host has a backend for each layout: the versioned one is
 [install.ts](../host/core/src/install.ts), the flat one
 [flatbackend.ts](../host/core/src/flatbackend.ts). [backend.ts](../host/core/src/backend.ts) picks one
 from the firmware contract and says which parts the goggles have (a RAM try, the USB mode, a
-rollback): `tg` and the web app ask that and never look at the layout, so a change for one model
+rollback, a persistent install; the O4 Air Unit has RAM sessions only): `tg` and the web app ask that and never look at the layout, so a change for one model
 stays out of the other's code.
 
 Sessions, boot start, the kill switch, status, log and settings are `tgd`'s on both. For the flat layout
