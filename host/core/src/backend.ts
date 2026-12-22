@@ -79,8 +79,8 @@ export function backendOf(fw: FirmwareInfo | null | undefined): Backend {
   return fw.persistentInstall ? b : ramOnly(b, fw.platform);
 }
 
-/** RAM sessions only (O4 Air Unit: no recovery floor, persistence not established there). The
- *  persistent operations refuse before they reach the goggles, whichever host calls them. */
+/** RAM sessions only (contract persistent_install false). The persistent operations refuse before
+ *  they reach the goggles, whichever host calls them. */
 function ramOnly(b: Backend, platform: string): Backend {
   const refuse = (what: string) => Promise.reject(unavailable(platform, what));
   return {

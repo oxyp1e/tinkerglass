@@ -11,6 +11,7 @@ import { setBootMode, uninstall } from "../src/install.ts";
 import { device, firmwareInfo } from "../src/contract.ts";
 import type { Bundle } from "../src/bundle.ts";
 import { fromLink } from "../src/tgd.ts";
+import { BootMode as LinkBootMode } from "../src/link.ts";
 import type { LinkGoggles } from "../src/goggles.ts";
 
 const HOST = resolve(fileURLToPath(import.meta.url), "../../..");
@@ -69,13 +70,26 @@ test("the optional parts: what each layout has, and an error that names the gogg
   requirePart(null, "rollback", "a rollback");
 });
 
-test("the O4's contract values set its parts: versioned, RAM sessions only, no tinkerglass USB mode", () => {
+test("the O4's contract values set its parts: versioned, persistent as an opt-in, no tinkerglass USB mode", () => {
   const o4 = backendOf(firmwareInfo("01.00.0400", "za530"));
-  assert.deepEqual([o4.ram, o4.usbMode, o4.rollback, o4.persistent], [true, false, false, false]);
+  assert.deepEqual([o4.ram, o4.usbMode, o4.rollback, o4.persistent], [true, false, true, true]);
   assert.throws(() => requirePart(firmwareInfo("01.00.0400", "za530"), "usbMode", "the tinkerglass USB mode"), /not available on the DJI O4 Air Unit$/);
-  assert.throws(() => requirePart(firmwareInfo("01.00.0400", "za530"), "persistent", "a persistent install"), /^Error: a persistent install is not available on the DJI O4 Air Unit$/);
-  assert.throws(() => requirePart(firmwareInfo(null, "za530"), "rollback", "tg rollback"), /not available on the DJI O4 Air Unit$/);
-  for (const fw of [null, firmwareInfo("01.00.1600", "zv902"), firmwareInfo("01.00.0900", "zv300")]) requirePart(fw, "persistent", "a persistent install");
+  for (const fw of [null, firmwareInfo("01.00.1600", "zv902"), firmwareInfo("01.00.0900", "zv300"), firmwareInfo("01.00.0400", "za530")])
+    requirePart(fw, "persistent", "a persistent install");
+  // the opt-in: an install never arms start at power-on there (tg boot on does)
+  assert.equal(firmwareInfo("01.00.0400", "za530").bootStart, false);
+  assert.deepEqual([firmwareInfo("01.00.0400", "za530").bootAttemptsSafe, firmwareInfo("01.00.0400", "za530").bootAttemptsMax], [3, 5]);
+  assert.deepEqual([firmwareInfo("01.00.1600", "zv902").bootAttemptsSafe, firmwareInfo("01.00.1600", "zv902").bootAttemptsMax], [2, 2]);
+});
+
+/** A platform whose contract says persistent_install false (none does today): RAM sessions only. */
+const ramOnlyFw = (version: string | null) => ({ ...firmwareInfo(version, "za530"), persistentInstall: false });
+
+test("persistent_install false drops the persistent parts and names the unit", () => {
+  const b = backendOf(ramOnlyFw("01.00.0400"));
+  assert.deepEqual([b.ram, b.usbMode, b.rollback, b.persistent], [true, false, false, false]);
+  assert.throws(() => requirePart(ramOnlyFw("01.00.0400"), "persistent", "a persistent install"), /^Error: a persistent install is not available on the DJI O4 Air Unit$/);
+  assert.throws(() => requirePart(ramOnlyFw(null), "rollback", "tg rollback"), /not available on the DJI O4 Air Unit$/);
 });
 
 /** Goggles that record every property a backend touches: the refusals below touch none. */
@@ -91,8 +105,8 @@ function untouched() {
 const bundleFor = (platform: string): Bundle => ({ source: "local", files: new Map(),
   meta: { schema: 2, name: "tinkerglass", version: "1.0.0", sdk: device.sdk, platform, runtime: { files: [] }, mods: [] } });
 
-test("the O4 refuses a persistent install, uninstall and boot start before it touches the unit", async () => {
-  for (const fw of [firmwareInfo("01.00.0400", "za530"), firmwareInfo(null, "za530")]) {
+test("a RAM-only platform refuses a persistent install, uninstall and boot start before it touches the unit", async () => {
+  for (const fw of [ramOnlyFw("01.00.0400"), ramOnlyFw(null)]) {
     const o4 = backendOf(fw), { g, touched } = untouched();
     const o = { log: () => {}, service: async () => { throw new Error("opened the service channel"); } };
     await assert.rejects(o4.install(g, bundleFor("za530"), { mods: [], bootStart: true }, { ...o, firmware: fw, target: "vendor" }),
@@ -105,12 +119,26 @@ test("the O4 refuses a persistent install, uninstall and boot start before it to
   }
 });
 
-test("the O4's RAM install goes on to the versioned install; the Goggles 3's persistent one is unchanged", async () => {
-  // a bundle for other goggles stops in the versioned install's first check: past the O4's refusal
+test("the O4 keeps uninstall and start at power-on on, off and never (the kill switch) available", async () => {
+  const fw = firmwareInfo("01.00.0400", "za530"), o4 = backendOf(fw);
+  const modes: number[] = [];
+  const g = { status: async () => null, link: { setBoot: async (m: number) => { modes.push(m); return { message: "ok" }; } } } as unknown as LinkGoggles;
+  for (const mode of ["on", "off", "never"] as const) assert.equal(await o4.setBootMode(g, mode, {}), "ok");
+  assert.deepEqual(modes, [LinkBootMode.ON, LinkBootMode.OFF, LinkBootMode.NEVER]);
+  const { g: u, touched } = untouched();
+  await o4.uninstall(u, false, { log: () => {} }).catch(() => {});
+  assert.notDeepEqual(touched, [], "the uninstall went on to the unit");
+});
+
+test("the O4's RAM and persistent installs go on to the versioned install, as the Goggles 3's", async () => {
+  // a bundle for other goggles stops in the versioned install's first check: past any refusal
   const o = { log: () => {}, service: async () => { throw new Error("opened the service channel"); } };
   const o4 = firmwareInfo("01.00.0400", "za530");
-  await assert.rejects(backendOf(o4).install(untouched().g, bundleFor("zv902"), { mods: [], bootStart: false }, { ...o, firmware: o4, target: "ram" }),
-    /this tinkerglass build is for/);
+  for (const target of ["ram", "vendor"] as const)
+    await assert.rejects(backendOf(o4).install(untouched().g, bundleFor("zv902"), { mods: [], bootStart: false }, { ...o, firmware: o4, target }),
+      /this tinkerglass build is for/, target);
+  await assert.rejects(backendOf(ramOnlyFw("01.00.0400")).install(untouched().g, bundleFor("zv902"), { mods: [], bootStart: false }, { ...o, firmware: ramOnlyFw("01.00.0400"), target: "ram" }),
+    /this tinkerglass build is for/, "a RAM-only platform still takes a RAM install");
   const g3 = firmwareInfo("01.00.1600", "zv902");
   assert.equal(backendOf(g3).install, backendOf(null).install);
   await assert.rejects(backendOf(g3).install(untouched().g, bundleFor("za530"), { mods: [], bootStart: false }, { ...o, firmware: g3, target: "vendor" }),

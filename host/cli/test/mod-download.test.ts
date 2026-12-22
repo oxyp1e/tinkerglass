@@ -542,8 +542,8 @@ test("mod plan previews a downloaded release against a read-only fake device", {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("tg on the O4 refuses a persistent install before any request that changes it, and runs a RAM install", { skip: process.platform === "win32" }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "tg-o4-ram-only-"));
+test("tg on the O4: a persistent install is an opt-in that never arms boot start; RAM and persistent installs go on", { skip: process.platform === "win32" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "tg-o4-opt-in-"));
   try {
     const data = new TextEncoder().encode("runtime");
     const sha256 = await sha256Hex(data);
@@ -562,24 +562,18 @@ test("tg on the O4 refuses a persistent install before any request that changes 
     const adb = fakeLinkAdb(dir, root, sha256, { product: "za530", build: "10.00.17.07" });
     const run = (...args: string[]) => spawnSync(process.execPath, [join(root, "host/cli/src/main.ts"), ...args, "--json"],
       { cwd: root, env: { ...process.env, ADB: adb, ANDROID_SERIAL: "fake" }, encoding: "utf8" });
-    const refusals: [string[], RegExp][] = [
-      [["install", `--bundle=${bundle}`], /^a persistent install is not available on the DJI O4 Air Unit$/],
-      [["install", `--bundle=${bundle}`, "--boot-start"], /^a persistent install is not available on the DJI O4 Air Unit$/],
-      [["mod", "apply", `--bundle=${bundle}`, "--yes"], /^a persistent install is not available on the DJI O4 Air Unit$/],
-    ];
-    // tg boot, rollback and uninstall take no --bundle, so here they would build this tree's server;
-    // their refusal is the backend's and requirePart's (host/core/test/backend.test.ts)
-    for (const [args, refusal] of refusals) {
+    const requests = () => readFileSync(join(dir, "requests"), "utf8").trim().split("\n").filter((req) => req !== "status" && req !== "readFile");
+    // start at power-on is never part of an install there (firmware boot_start false): refused before any change
+    const armed = run("install", `--bundle=${bundle}`, "--boot-start");
+    assert.equal(armed.status, 1, armed.stderr);
+    assert.match(JSON.parse(armed.stdout).error, /^boot start is not possible on firmware 01\.00\.0400: opt-in only/);
+    assert.deepEqual(requests(), [], "only reads reached the unit");
+    // a persistent install and a RAM session go on to their first change (which this fake does not answer)
+    for (const args of [["install", `--bundle=${bundle}`], ["dev", "push", `--bundle=${bundle}`]]) {
       const r = run(...args);
-      assert.equal(r.status, 1, `${args.join(" ")}: ${r.stderr}`);
-      assert.match(JSON.parse(r.stdout).error, refusal, args.join(" "));
+      assert.equal(JSON.parse(r.stdout).error, "unexpected request", args.join(" "));
     }
-    const requests = () => readFileSync(join(dir, "requests"), "utf8").trim().split("\n");
-    assert.deepEqual(requests().filter((req) => req !== "status" && req !== "readFile"), [], "only reads reached the unit");
-    // a RAM session is not refused: it goes on to its first change (which this fake does not answer)
-    const ram = run("dev", "push", `--bundle=${bundle}`);
-    assert.equal(JSON.parse(ram.stdout).error, "unexpected request");
-    assert.notDeepEqual(requests().filter((req) => req !== "status" && req !== "readFile"), [], "the RAM install went past the reads");
+    assert.notDeepEqual(requests(), [], "the installs went past the reads");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
