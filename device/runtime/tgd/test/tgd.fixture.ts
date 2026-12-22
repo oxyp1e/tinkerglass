@@ -58,6 +58,12 @@ export function makeRoot(base = tmpdir()): Root {
   return { dir, env: fakeEnv(dir) };
 }
 
+/** The init file a stanza platform's boot start needs (contract boot_stanza), as openO4 plants it. */
+export function plantStanza(r: Root, path: string): void {
+  mkdirSync(join(r.dir, dirname(path)), { recursive: true });
+  writeFileSync(join(r.dir, path), "service tinkerglass /vendor/tinkerglass/current/bin/tgd boot\n");
+}
+
 export const withEnv = (r: Root, env: NodeJS.ProcessEnv): Root => ({ ...r, env: { ...r.env, ...env } });
 export const vendorEntries = (r: Root) => readdirSync(join(r.dir, "vendor/tinkerglass")).sort();
 export const published = (r: Root, dir: unknown) => existsSync(join(r.dir, "vendor/tinkerglass", String(dir)));

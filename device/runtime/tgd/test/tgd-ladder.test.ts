@@ -8,7 +8,7 @@ import { join } from "node:path";
 import device from "../../../../contract/device.json" with { type: "json" };
 import firmware from "../../../../contract/firmware.json" with { type: "json" };
 import { FAKE_LINK, fakeMem } from "./hostbuild.ts";
-import { PLATFORM, makeRoot, stage, tgd, read, until, session, exited, describe, test, type Root } from "./tgd.fixture.ts";
+import { PLATFORM, makeRoot, plantStanza, stage, tgd, read, until, session, exited, describe, test, type Root } from "./tgd.fixture.ts";
 
 const SVC = ["#!/bin/sh", 'mkdir -p "$TG_RUN_DIR"', 'touch "$TG_RUN_DIR/started"', "trap 'exit 0' TERM", "while true; do sleep 1; done", ""].join("\n");
 const { boot_attempts_safe: SAFE, boot_attempts_max: MAX } = firmware.platforms.za530.limits;
@@ -17,6 +17,7 @@ describe("recovery ladder (za530)", () => {
   function armed(r: Root, attempts: number) {
     fakeMem(r.dir, { [Number(firmware.platforms.za530.selinux_state[0])]: 0x01000100 });   // the boot switch flips it
     assert.equal(tgd(r, "commit", stage(r, { link: FAKE_LINK, services: { demo_svc: SVC } })).ok, true);
+    plantStanza(r, firmware.platforms.za530.boot_stanza);
     assert.equal(tgd(r, "arm").ok, true);
     writeFileSync(join(r.dir, "data/tinkerglass/state/attempts"), `${attempts}\n`);
   }

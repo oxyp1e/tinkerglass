@@ -24,6 +24,8 @@ interface PlatformContract {
   install_domain?: string;
   remount_command?: string;
   persistent_install?: boolean;
+  boot_trigger?: string;
+  boot_stanza?: string;
   limits?: Record<string, number>;
   install_flat?: { vendor_prefix: string; loader: string; boot_rc: string; data_current: string };
 }
@@ -129,6 +131,14 @@ export function genHeader(platform: string = targetPlatform()): string {
       " * must never plant or keep a /cache boot trigger, whatever a leftover armed flag says (boot.c); tgd arm",
       " * refuses and tgd boot starts no session (tgd.c, session.c) */",
       "#define TG_NO_PERSISTENT_INSTALL 1", "");
+  if (own?.boot_trigger === "vendor_init_stanza") {
+    if (!own.boot_stanza) throw new Error(`contract firmware ${platform}: boot_trigger vendor_init_stanza needs boot_stanza`);
+    L.push("/* boot start is a permanent /vendor init stanza (boot_trigger): the armed flag alone gates it, no /cache trigger;",
+      " * arming needs the stanza's file (boot_stanza), which tinkerglass does not plant */",
+      "#define TG_BOOT_TRIGGER_STANZA 1", `#define TG_BOOT_STANZA ${str(own.boot_stanza)}`, "");
+  }
+  else if (own?.boot_trigger !== undefined)
+    throw new Error(`contract firmware ${platform}: unknown boot_trigger ${own.boot_trigger}`);
   L.push(`#define TG_SCREEN_W ${device.screen.w}`);
   L.push(`#define TG_SCREEN_H ${device.screen.h}`);
   L.push("");

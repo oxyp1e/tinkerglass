@@ -19,6 +19,9 @@ int boot_trigger_present(void);
 /* 0 when this domain may not read the trigger files (the ADB shell where SELinux stays enforcing:
  * /cache is cache_file); boot_trigger_present() then says nothing. */
 int boot_trigger_readable(void);
+/* The init file of a stanza platform's boot start when it is missing (arming needs it), else
+ * NULL; NULL on every other platform. */
+const char *boot_stanza_missing(void);
 /* Plant (merge) both files for the next boot and verify them by reading back.
  * 0 ok, -1 with a reason in the log, BOOT_TRIGGER_FOREIGN when a saved command
  * that is not ours is pending (it is never overwritten). */

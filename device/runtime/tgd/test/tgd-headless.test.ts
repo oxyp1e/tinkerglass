@@ -6,8 +6,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { firmwareInfo } from "../../../../host/core/src/contract.ts";
+import firmware from "../../../../contract/firmware.json" with { type: "json" };
 import { FAKE_LINK, fakeMem } from "./hostbuild.ts";
-import { PLATFORM, makeRoot, stage, tgd, read, ctl, until, session, exited, installArmed, withEnv, triggerFiles, triggerPresent, describe, test } from "./tgd.fixture.ts";
+import { PLATFORM, makeRoot, plantStanza, stage, tgd, read, ctl, until, session, exited, installArmed, withEnv, triggerFiles, triggerPresent, describe, test } from "./tgd.fixture.ts";
 
 const SVC = [
   "#!/bin/sh",
@@ -94,6 +95,7 @@ describe("headless session (za530)", () => {
   if (!noBootStart) test("a boot honours the platform's bypass key (200), not BACK", async () => {
     const r = makeRoot();
     fakeMem(r.dir, { [Number(firmwareInfo(null, "za530").selinuxState![0])]: 0x01000100 });   // enforcing; the boot switch flips it
+    plantStanza(r, firmware.platforms.za530.boot_stanza);   // arming needs it here
     installArmed(r);
     await exited(session(withEnv(r, { TG_TEST_KEY_HELD: "200" }), "boot"));
     assert.match(read(r, "data/tinkerglass/state/last_boot"), /bypassed: button at power-on/, "key 200 bypasses");

@@ -225,6 +225,12 @@ int tgd_arm(int on, char *err, size_t n) {
     char d[TGC_PATH_MAX];
     PJ(d, TG_PATH_STATE, TG_FILE_DISABLED);
     if (tgc_exists(d)) { snprintf(err, n, "the kill switch is on (tgd safe off first)"); return -1; }
+    const char *stanza = boot_stanza_missing();
+    if (stanza) {
+        snprintf(err, n, "boot start needs %s, the init stanza that runs tgd boot at every boot; "
+                         "it comes from openO4, tinkerglass does not plant it", stanza);
+        return -1;
+    }
     char a[TGC_PATH_MAX];
     PJ(a, TG_PATH_STATE, TG_FILE_ATTEMPTS);
     if (tgc_write_long_fixed(a, 0) < 0 || tgc_write_str(p, "armed\n") < 0) {
