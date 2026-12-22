@@ -19,8 +19,11 @@ const { after, afterEach, before } = linuxC;
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 export const BIN_DIR = tmpDir("tgd-bin-");
 export const TGD = join(BIN_DIR, "tgd");
+/** The goggles tgd is built for in this test file (TG_TEST_TGD_PLATFORM, set before this module
+ *  loads: tgd-headless.test.ts); the Goggles 3 when unset. */
+export const PLATFORM = process.env.TG_TEST_TGD_PLATFORM || undefined;
 
-before(() => buildHostTgd(REPO, TGD));
+before(() => buildHostTgd(REPO, TGD, PLATFORM));
 after(() => rmSync(BIN_DIR, { recursive: true, force: true }));
 
 // ---- fixtures ----------------------------------------------------------------

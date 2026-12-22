@@ -7,7 +7,11 @@
  * TG_LIMIT_BOOT_ATTEMPTS_MAX starts that never became healthy. Every check
  * runs before any mod code; every "no" leaves the stock UI alone and SELinux
  * enforcing. Then the switch to permissive (selinux.c), or no session at all; the flat layout
- * (TG_FLAT) runs enforcing.
+ * (TG_FLAT) runs enforcing. A platform whose host path works in the session's own domain
+ * (TG_SESSION_DOMAIN_ACCESS) is a core.link concern, not this file's: boot still switches permissive.
+ *
+ * A headless platform (TG_HEADLESS, an air unit) has no stock UI and no dji_glasses: its session
+ * runs the core processes and services only, and is healthy while every one of them runs.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -44,6 +48,12 @@ static long tmo(const char *env, long dflt) {
 #define BYPASS_POLL_MS TG_LIMIT_BYPASS_POLL_MS
 #define RESPAWN_MS 2000
 #define STOCK_UI_WAIT_MS (TG_LIMIT_STOCK_UI_WAIT_S * 1000L)
+#endif
+
+#ifdef TG_HEADLESS
+#define HEADLESS 1
+#else
+#define HEADLESS 0
 #endif
 
 static volatile sig_atomic_t g_term;
@@ -347,6 +357,7 @@ static void stop_apps(const tgd_cores *cores) {
 }
 
 static void restore_stock(const char *why) {
+    if (HEADLESS) return;   /* no stock UI to bring back */
     tgc_log('W', "tgd", "starting the stock UI (%s)", why);
     plat_service(TG_INIT_UI_SERVICE, 1);
 }
@@ -404,6 +415,7 @@ static long stock_ui_age_ms(void) {
  * started and, after that one has settled too, the stock UI back (half a minute of a dark or
  * changing screen). */
 static int stop_stock(void) {
+    if (HEADLESS) return 0;   /* nothing to take over from */
     char st[32];
     long age = stock_ui_age_ms();
 #ifdef TG_LIMIT_STOCK_UI_WAIT_S
@@ -469,8 +481,16 @@ int tgd_session_healthy(const char *dir) {
     const char *f = tgc_read(p, line, sizeof line) > 0 ? strstr(line, field) : NULL;
     char after = f ? f[strlen(field)] : 0;   /* the dir ends there: later fields may follow */
     return tgc_session_running() && f && (after == ' ' || after == '\n') &&
-           sscanf(line, "mode=%*s tgd=%d ui=%d", &supervisor, &ui) == 2 && supervisor > 1 && ui > 1 &&
-           !is_zombie(supervisor) && !is_zombie(ui);
+           sscanf(line, "mode=%*s tgd=%d ui=%d", &supervisor, &ui) == 2 && supervisor > 1 &&
+           !is_zombie(supervisor) && (HEADLESS ? ui == 0 : ui > 1 && !is_zombie(ui));
+}
+
+/* A headless session's report in the loader's format, from tgd itself: hosts tell it by its pid. */
+static void write_headless_health(pid_t self, int t) {
+    char p[TGC_PATH_MAX], line[160];
+    runf(p, sizeof p, TG_FILE_HEALTH);
+    snprintf(line, sizeof line, "pid=%d loaded=0 expected=0 frames=-1 t=%d headless=1\n", (int)self, t);
+    tgc_write_str(p, line);
 }
 
 static long field(const char *s, const char *key) {
@@ -681,8 +701,13 @@ static int session(int boot, int detach, int handover) {
         }
 
         if (plat_key_bypass(TG_BYPASS_KEY_CODE, BYPASS_POLL_MS)) {
+#if TG_BYPASS_KEY_CODE == TG_KEY_BACK_CODE
             tgc_log('I', "tgd", "boot: bypass key used, stock UI");
             set_last_boot("bypassed: BACK at power-on");
+#else
+            tgc_log('I', "tgd", "boot: bypass key (%d) used, stock boot", TG_BYPASS_KEY_CODE);
+            set_last_boot("bypassed: button at power-on");
+#endif
             boot_trigger_ensure();    /* one boot only: the next one starts us */
             idx_free(&x);
             close(lock);
@@ -726,7 +751,8 @@ static int session(int boot, int detach, int handover) {
         return boot ? 0 : tgd_fail("cannot resolve current version");
     }
 #ifndef TG_FLAT
-    /* every boot gate has passed: permissive from here, or no session */
+    /* every boot gate has passed: permissive from here, or no session (za530 boots in dji_services
+     * from init and still switches permissive here; its ADB server path, not boot, runs in-domain) */
     if (boot && selinux_permissive("tgd", "boot") < 0) {
         /* counts as a failed start: a switch that cannot succeed fails on every boot, and the
          * ladder pauses boot start after that like after any other failed start */
@@ -745,7 +771,8 @@ static int session(int boot, int detach, int handover) {
     }
 
     clear_run();
-    tgc_log('I', "tgd", "%s: starting dji_glasses with %d module(s)", mode, expected);
+    if (HEADLESS) tgc_log('I', "tgd", "%s: starting the headless session", mode);
+    else tgc_log('I', "tgd", "%s: starting dji_glasses with %d module(s)", mode, expected);
     int kept = stop_stock();
     if (kept) {
         /* stopped before anything was taken over: the stock UI simply stays */
@@ -767,14 +794,14 @@ static int session(int boot, int detach, int handover) {
 
     pid_t self = getpid();
     int64_t window_start = tgc_mono_ms(), started;
-    int crashes = 0, healthy = 0, rc = 0;
+    int crashes = 0, healthy = 0, early = 0, rc = 0;
     after_t after = {0};          /* apps for the UI a reload brings up, once it runs */
     /* boot: the attempt stays open until the first healthy UI or a host's stop or update. A
      * failure after that falls back to stock but does not count: a panic, a hang or a power cut
      * then no longer pauses boot start, but each boot runs long enough to turn tinkerglass off. */
     int attempt = boot;
     g_ui_taken = 1;
-    pid_t child = spawn_ui(preload, expected);
+    pid_t child = HEADLESS ? 0 : spawn_ui(preload, expected);
     started = tgc_mono_ms();
     write_session(mode, self, child, tgc_now_ms(), 0, real);
     cores_poll(&cores);    /* hub and link after the UI: they never delay the UI's start */
@@ -881,8 +908,9 @@ static int session(int boot, int detach, int handover) {
             cores = ncores;
             clear_child_files();
             crashes = 0;
+            early = 0;
             window_start = tgc_mono_ms();
-            child = spawn_ui(preload, expected);
+            child = HEADLESS ? 0 : spawn_ui(preload, expected);
             started = tgc_mono_ms();
             healthy = 0;
             write_session(mode, self, child, tgc_now_ms(), 0, real);
@@ -891,6 +919,33 @@ static int session(int boot, int detach, int handover) {
         }
         /* reload (the settings app changed a mod's config): a fresh UI, not a crash */
         runf(p, sizeof p, TG_FILE_RELOAD_REQ);
+        if (HEADLESS && tgc_exists(p)) {
+            unlink(p);
+            /* fresh core processes and services, read from the index before anything stops: one
+             * that cannot be read keeps these running (none stopped would otherwise count healthy) */
+            idx_t rx;
+            char rerr[200] = "", ip[PATH_MAX];
+            if (snprintf(ip, sizeof ip, "%s/%s", real, TG_FILE_INDEX) >= (int)sizeof ip ||
+                idx_load(&rx, ip, rerr, sizeof rerr) != 0) {
+                tgc_log('E', "tgd", "%s: reload: cannot read the index (%s); the session keeps running", mode,
+                        rerr[0] ? rerr : "path too long");
+                continue;
+            }
+            tgc_log('I', "tgd", "%s: reloading the headless session (settings changed)", mode);
+            cores_term_link(&cores);
+            stop_apps(&cores);
+            cores_term(&cores);
+            cores_finish(&cores);
+            cores_setup(&cores, real, &rx);
+            idx_free(&rx);
+            clear_child_files();
+            started = tgc_mono_ms();
+            healthy = 0;
+            early = 0;
+            write_session(mode, self, 0, tgc_now_ms(), 0, real);
+            cores_poll(&cores);
+            continue;
+        }
         if (tgc_exists(p)) {
             unlink(p);
             tgc_log('I', "tgd", "%s: reloading the UI (settings changed)", mode);
@@ -905,10 +960,15 @@ static int session(int boot, int detach, int handover) {
             write_session(mode, self, child, tgc_now_ms(), 0, real);
             continue;
         }
+        char rep[300];
+        if (HEADLESS && !early && cores_healthy(&cores, rep, sizeof rep)) {
+            write_headless_health(self, 1);   /* the early report: every core process runs */
+            early = 1;
+        }
         if (after.n && ui_running(child, expected)) hand_after(&after, mode);
         int status;
-        pid_t r = waitpid(child, &status, WNOHANG);
-        if (r == child) {
+        pid_t r = HEADLESS ? 0 : waitpid(child, &status, WNOHANG);
+        if (r == child && !HEADLESS) {
             char why[64];
             describe(status, why, sizeof why);
             stop_apps(&cores);   /* the next UI (modded or stock) needs the display back */
@@ -940,8 +1000,9 @@ static int session(int boot, int detach, int handover) {
         }
         if (!healthy && tgc_mono_ms() - started >= HEALTH_CHECK_MS) {
             char report[300];
-            if (is_healthy(child, expected, report, sizeof report)) {
+            if (HEADLESS ? cores_healthy(&cores, report, sizeof report) : is_healthy(child, expected, report, sizeof report)) {
                 healthy = 1;
+                if (HEADLESS) write_headless_health(self, (int)(HEALTH_CHECK_MS / 1000));
                 /* a crash recorded before is history now (the log keeps it): hosts show
                  * last_crash for as long as it exists */
                 statef(p, sizeof p, TG_FILE_LAST_CRASH);

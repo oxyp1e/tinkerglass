@@ -275,6 +275,9 @@ static int stock_wait_ms(void) {
  * within a few seconds */
 int tgd_stop_to_stock(void) {
     if (tgd_session_stop(TGD_STOP_WAIT_MS) < 0) return -1;
+#ifdef TG_HEADLESS
+    return 0;   /* no stock UI to wait for */
+#endif
     char st[32];
     plat_service_state(TG_INIT_UI_SERVICE, st, sizeof st);
     if (strcmp(st, "running")) plat_service(TG_INIT_UI_SERVICE, 1);
