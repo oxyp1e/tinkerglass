@@ -347,4 +347,23 @@ describe("start", () => {
     assert.equal(tgd(r, "stop").ok, true);
     await exited(c);
   });
+
+  test("a supervised mod service gets TG_MOD_ID/TG_RUN_DIR and stops with the session", async () => {
+    const r = makeRoot();
+    const svc = [
+      "#!/bin/sh",
+      "mkdir -p \"$TG_RUN_DIR\"",
+      "printf '%s %s\\n' \"$TG_MOD_ID\" \"$TG_RUN_DIR\" > \"$TG_RUN_DIR/started\"",
+      "trap 'printf stopped > \"$TG_RUN_DIR/stopped\"; exit 0' TERM",
+      "while true; do sleep 1; done",
+      "",
+    ].join("\n");
+    assert.equal(tgd(r, "commit", stage(r, { services: { demo_svc: svc } })).ok, true);
+    assert.equal(tgd(r, "start", "--detach").ok, true);
+    await until(() => existsSync(join(r.dir, "data/tinkerglass/run/demo_svc/started")));
+    await until(() => healthyNow(r));
+    assert.match(read(r, "data/tinkerglass/run/demo_svc/started").trim(), /^demo_svc .*\/run\/demo_svc$/);
+    assert.equal(tgd(r, "stop").ok, true);
+    await until(() => read(r, "data/tinkerglass/run/demo_svc/stopped") === "stopped");
+  });
 });

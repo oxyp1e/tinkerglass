@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Bundle, BundleMod } from "../src/bundle.ts";
 import { authorNames, isAlpha, isExperimental, modMaturity, supportsFirmware, validateManifest } from "../src/mod/manifest.ts";
-import { defaultSelection, resolveSelection } from "../src/plan.ts";
+import { defaultSelection, makePlan, resolveSelection } from "../src/plan.ts";
 import { firmwareInfo } from "../src/contract.ts";
 import { install } from "../src/install.ts";
 
@@ -154,4 +154,40 @@ test("schema 2 retains legacy versions, authors, defaults and array conflicts", 
   assert.deepEqual(defaultSelection(b), ["alpha", "beta"]);
   assert.deepEqual(resolveSelection(b, ["alpha"], null).mods.map(({ manifest }) => manifest.id), ["alpha", "beta"]);
   assert.throws(() => resolveSelection(b, ["alpha", "gamma"], null), /alpha conflicts with gamma/);
+});
+
+/** A bundle with the runtime files a plan needs, and these mods. */
+function serviceBundle(mods: BundleMod[]): Bundle {
+  const tgdBytes = new TextEncoder().encode("tgd"), rcBytes = new TextEncoder().encode("rc");
+  const runtime = {
+    files: [
+      { path: "bin/tgd", sha256: "a".repeat(64), size: tgdBytes.length, mode: "0755" as const, label: "exec" as const },
+      { path: "boot.rc", sha256: "b".repeat(64), size: rcBytes.length, mode: "0644" as const, label: "file" as const },
+    ],
+  };
+  return {
+    meta: { schema: 2, name: "tinkerglass", version: "0.4.0", sdk: "1.1.0", runtime, mods },
+    files: new Map([["bin/tgd", tgdBytes], ["boot.rc", rcBytes]]),
+    source: "local",
+  };
+}
+
+const serviceCore = (run: string, bins: string[] = [run]): BundleMod => ({
+  manifest: validateManifest({
+    schema: 2, id: "core.example", name: "Example", version: "1.0.0", summary: "example",
+    build: { bins: Object.fromEntries(bins.map((b) => [b, { src: ["example.c"] }])) },
+    service: { run },
+  }),
+  files: [],
+});
+
+test("core and mod service declarations validate build.bins and emit service lines in index", async () => {
+  assert.throws(
+    () => mod("bad_svc", { build: { bins: { helper: { src: ["a.c"] } } }, service: { run: "missing" } }),
+    /service runs unknown binary/,
+  );
+  const svcMod = mod("demo_svc", { build: { bins: { demo_svc: { src: ["main.c"] } } }, service: { run: "demo_svc" } });
+  const plan = await makePlan(serviceBundle([serviceCore("tinkerglass_example"), svcMod]), { mods: ["demo_svc"], bootStart: false }, "01.00.1600");
+  assert.match(plan.index, /^service core\.example core\/bin\/tinkerglass_example$/m);
+  assert.match(plan.index, /^service demo_svc mods\/demo_svc\/bin\/demo_svc$/m);
 });
