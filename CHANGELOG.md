@@ -20,12 +20,13 @@ Newest first.
   (`tinkerglass_link --socket`) and every `tgd` command work in the `dji_services` **domain** while
   SELinux stays enforcing, rather than switching the system permissive; the enforce byte at the
   unit's `selinux_state` address is flipped only when a domain transition is refused. Root ADB is
-  enabled over `dji_blackbox`: the host identifies the unit by its 1 Hz DUML beacon, gates on
-  read-only recon probes, and stages and runs an inert `boot-adb.sh`. The values that differ for the
-  air unit live in `contract/firmware.json` `platforms.za530`; the shared code and the Goggles 3 and
-  N3 behaviour are unchanged. The device-side procedure was validated on hardware on the earlier
-  project structure; **this port is host-tested only and not re-validated on za530 hardware** (see
-  [docs/safety.md](docs/safety.md)).
+  enabled over `dji_blackbox`: the host identifies the unit by its USB product name, or else by its
+  1 Hz DUML beacon, gates on read-only recon probes, and stages and runs an inert `boot-adb.sh`. The
+  values that differ for the air unit live in `contract/firmware.json` `platforms.za530` (headless,
+  bypass key, session access, no tinkerglass USB mode); the Goggles 3 and N3 behaviour is unchanged.
+  The ADB unlock and the SELinux procedure were validated on hardware on the earlier project
+  structure; core.link's own domain entry and the headless session are new here and
+  **host-tested only** (see [docs/safety.md](docs/safety.md)).
 - Mods and `tgd` can declare a long-running **service** (`service { run }` in `mod.json`): `tgd`
   starts it after the core processes, gives it the mod's run/data/config paths and stops it with the
   session; the goggles supervise a bounded number (`device.json` `limits.max_services`).

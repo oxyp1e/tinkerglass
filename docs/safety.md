@@ -152,17 +152,19 @@ On Goggles N3 (`zv300`), results are on fw `01.00.0900` (build 29024): the enfor
 backend, boot start and root ADB are validated there (rows below) on one unit. Testers installed and ran
 mods on a few more units with the same firmware; other N3 firmware is untested.
 
-On the DJI O4 Air Unit (`za530`, fw 01.00.0400), the device-side procedure — the ADB unlock over
-`dji_blackbox`, the host server working in the `dji_services` domain while SELinux stays enforcing,
-the headless session, and the enforce-byte flip at its `selinux_state` address — was validated on
-hardware on the earlier project structure that this change ports from. The port itself (the
-structure described here) is **not re-validated on za530 hardware**: it is covered by host tests
-only. The values that differ for the air unit live in `contract/firmware.json` `platforms.za530`,
-the shared code is the same as for the Goggles 3 and N3, and that hardware behaviour is unchanged.
+On the DJI O4 Air Unit (`za530`, fw 01.00.0400, build 29696), the earlier project structure that
+this change ports from was validated on hardware: the ADB unlock over `dji_blackbox` (the same
+frames, probes and script), the SELinux behaviour (the enforce byte at its `selinux_state` address
+changes getenforce, the kernel sets it again), and the session-domain procedure as the host ran it
+(`runcon` into `dji_services`, a flip and retry when refused). Two parts are new in this port and
+**host-tested only**: core.link now enters the domain itself (it writes `/proc/self/attr/exec`
+where the host ran `runcon`, through the shell, or into the installed `tgd` for a start and the USB
+switch, as `runcon` did), and a headless reload is told apart by the session's start time.
 
 | Item | Status |
 |---|---|
-| O4 Air Unit (`za530`): ADB unlock over `dji_blackbox` (beacon identify, recon probes, staged boot-adb script), the host server in the `dji_services` domain under enforcing, the headless session, service supervision | **validated on hardware on the earlier structure**; this port is **host-tested only** (`host/core/test/airadb.test.ts`, `host/core/test/usb.test.ts`, `device/core/link/test/link-domain.test.ts`, `device/runtime/tgd/test/tgd-headless.test.ts`), **not re-validated on za530 hardware** |
+| O4 Air Unit (`za530`): ADB unlock over `dji_blackbox` (identified by USB product name or beacon, recon probes, staged boot-adb script); SELinux enforce-byte behaviour; the `runcon` session-domain procedure | **validated on hardware on the earlier structure**; in this port host-tested (`host/core/test/airadb.test.ts`, `host/core/test/usb.test.ts`), **not re-validated on za530 hardware** |
+| O4 Air Unit (`za530`): core.link entering `dji_services` itself (`/proc/self/attr/exec`) for its server and every `tgd` command; the headless session and its reload by start time | **host-tested only** (`device/core/link/test/link-domain.test.ts`, `device/runtime/tgd/test/tgd-headless.test.ts`, `host/core/test/backend.test.ts`); **not yet validated** on hardware |
 | tgd install transaction, boot decisions, supervisor, fallback, RAM installs, directory tree | host tests (`device/runtime/tgd/test`, `host/core/test`) |
 | TS planner ↔ C index parser | host test |
 | Schema 3 platform / firmware compatibility gate | host-tested, including rejection before device operations; uses the build's fixed platform target, not device detection; **not yet validated** on hardware |

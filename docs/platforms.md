@@ -19,7 +19,7 @@ release. Pairing goggles with an O4 aircraft does not change their platform.
 | Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Versioned directories under `/vendor/tinkerglass` |
 | Try until restart | Available | Unavailable | Available (RAM sessions) |
 | Start at power-on | Optional | Optional, off after installation | Unavailable |
-| tinkerglass USB mode | Available | Unavailable | Unverified |
+| tinkerglass USB mode | Available | Unavailable | Unavailable (not validated; hosts refuse it) |
 
 ## Porting a mod
 
