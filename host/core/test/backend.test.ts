@@ -43,6 +43,14 @@ test("hosts reach the layout-dependent operations through a backend only", () =>
   }
 });
 
+test("a host asks for the rollback part before it asks the goggles to roll back", () => {
+  // the one change a host requests itself rather than through a backend (RAM-only goggles have none)
+  for (const { path, text } of sources.filter((s) => !s.path.startsWith("core/") && s.text.includes(".link.rollback("))) {
+    const at = text.indexOf(".link.rollback(");
+    assert.match(text.slice(Math.max(0, at - 400), at), /requirePart\(.*, "rollback",/, path);
+  }
+});
+
 test("the firmware picks the backend; unknown firmware gets the versioned one", () => {
   const g3 = backendOf(firmwareInfo("01.00.1600", "zv902")), n3 = backendOf(firmwareInfo("01.00.0900", "zv300"));
   assert.notEqual(g3.ram, n3.ram);
