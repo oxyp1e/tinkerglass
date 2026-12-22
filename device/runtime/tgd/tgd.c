@@ -227,7 +227,7 @@ int tgd_arm(int on, char *err, size_t n) {
     if (tgc_exists(d)) { snprintf(err, n, "the kill switch is on (tgd safe off first)"); return -1; }
     char a[TGC_PATH_MAX];
     PJ(a, TG_PATH_STATE, TG_FILE_ATTEMPTS);
-    if (tgc_write_long(a, 0) < 0 || tgc_write_str(p, "armed\n") < 0) {
+    if (tgc_write_long_fixed(a, 0) < 0 || tgc_write_str(p, "armed\n") < 0) {
         snprintf(err, n, "cannot write state: %s", strerror(errno));
         return -1;
     }

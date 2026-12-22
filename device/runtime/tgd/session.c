@@ -90,7 +90,7 @@ static void boot_failed(const char *what) {
 static void boot_ok(const char *what) {
     char p[TGC_PATH_MAX];
     statef(p, sizeof p, TG_FILE_ATTEMPTS);
-    tgc_write_long(p, 0);
+    tgc_write_long_fixed(p, 0);
     set_last_boot(what);
 }
 
@@ -732,7 +732,7 @@ static int session(int boot, int detach, int handover) {
             return 0;
         }
         boot_attempts = attempts;
-        if (tgc_write_long(p, attempts + 1) < 0) {
+        if (tgc_write_long_fixed(p, attempts + 1) < 0) {
             tgc_log('E', "tgd", "boot: cannot count the attempt, stock UI");
             idx_free(&x);
             close(lock);
@@ -797,7 +797,7 @@ static int session(int boot, int detach, int handover) {
         else tgc_log('W', "tgd", "%s: no stock UI to take over from", mode);
         if (boot && boot_attempts >= 0) {
             statef(p, sizeof p, TG_FILE_ATTEMPTS);
-            if (tgc_write_long(p, boot_attempts) < 0)    /* nothing ran: not an attempt */
+            if (tgc_write_long_fixed(p, boot_attempts) < 0)    /* nothing ran: not an attempt */
                 tgc_log('E', "tgd", "boot: cannot give the attempt back; this boot counts as one");
             set_last_boot(kept > 0 ? "stopped before the start" : "skipped: the stock UI did not start");
         }
