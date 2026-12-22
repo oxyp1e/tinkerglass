@@ -44,11 +44,12 @@ Newest first.
 - **O4 Air Unit: opt-in persistent install and start at power-on** behind a recovery ladder. An
   install never arms it; `tg boot on` from the CLI does, on a unit whose permanent `/vendor` init
   stanza runs `tgd boot` (planted by openO4, not tinkerglass, a prerequisite), and arm and disarm
-  only set the flag. `tg`, the app and `tgd` refuse to arm while the stanza's file is missing.
+  only set the flag. `tg`, the app and `tgd` refuse to arm unless that stock file has a line that
+  runs the installed `tgd boot`, and tell an unreadable file apart from a missing stanza.
   From 3 failed boot starts in a row the next boots run safe mode (core processes, no mod services),
   from 5 boot start pauses; `core.rescue` keeps root ADB up on USB only (no TCP port) in every band.
   The tinkerglass USB mode stays off at boot. The values are `platforms.za530` contract values
-  (`limits`, `boot_trigger`, `boot_stanza`, `rescue`). Validated on one unit on the earlier structure, **host-tested only** in this one
+  (`limits`, `boot_trigger`, `boot_stanza`, `boot_stanza_marker`, `rescue`). Validated on one unit on the earlier structure, **host-tested only** in this one
   ([docs/safety.md](docs/safety.md)).
 - The boot-attempt counter is a fixed-size record updated in place, so it advances on a full `/data`.
 - The check for other mods before an install skips the stock `/vendor/etc/init` files of the

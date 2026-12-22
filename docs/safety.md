@@ -204,11 +204,17 @@ A persistent install and start at power-on are an **opt-in**: an install never a
 (`boot_start: false` on 01.00.0400), `tg boot on` from the CLI does, and only on a unit whose
 `/vendor` init stanza runs `tgd boot` at every boot. tinkerglass does not plant that stanza: it is a
 prerequisite (on the validated unit openO4 planted it). `tg`, the app and `tgd` (`arm`, and an
-install's settle) refuse to arm while its file (contract `boot_stanza`,
-`/vendor/etc/init/init.e3t.usb.rc`) is missing, and `tgd status` reports it as the boot trigger.
-They check that the file exists, not what its stanza runs. The O4 never uses the Goggles 3
-`/cache/upgrade_test` trigger: on a stanza platform `tgd` plants, keeps and removes none of it, so a
-leftover armed flag cannot revive it.
+install's settle) refuse to arm unless its file (contract `boot_stanza`,
+`/vendor/etc/init/init.e3t.usb.rc`) has a line, not a comment, that runs the installed `tgd boot`
+(contract `boot_stanza_marker`, `/vendor/tinkerglass/current/bin/tgd boot`). That file is a stock
+one (it starts `adbd`) that openO4 appends to, so its existence proves nothing. `tgd` reads it
+plainly in the session domain, at most `limits.boot_stanza_bytes`, and tells a missing file or
+stanza (`tgd status`: `boot_trigger: no`) from a file it may not read (`boot_trigger: not
+readable`, the error in the log, EACCES for a SELinux denial); `tg status`, `tg boot on` and the
+app say which. The marker is the exec line of openO4's `tgd` boot variant (its
+`init-stanza-tgd.rc`); that the unit's file carries it and that `dji_services` may read the file is
+**not yet checked on hardware**. The O4 never uses the Goggles 3 `/cache/upgrade_test` trigger: on a
+stanza platform `tgd` plants, keeps and removes none of it, so a leftover armed flag cannot revive it.
 Uninstall and `tg boot off` and `never` stay available. With tinkerglass uninstalled the stanza
 should find no `tgd` and the unit boot stock; only the disarmed stanza boot was seen on hardware,
 not one after an uninstall.
@@ -221,7 +227,7 @@ pause at 5, a host re-arm after the pause and a healthy safe-mode boot clearing 
 2026-12-23 bench did not re-run any of this; in this structure the same values come from the contract
 at compile time and core.link chooses the domain, so all of the opt-in persistence is **host-tested
 only** here (rows below), and so are the parts that differ from that procedure: the rescue core logs
-to the tinkerglass log and opens no TCP port for ADB, arming checks the stanza's file, and the USB
+to the tinkerglass log and opens no TCP port for ADB, arming checks the stanza in its file (its marker), and the USB
 mode default is a compile-time value.
 
 The hosts' check for other mods before an install (`host/core/src/other-mods.ts`) flags every file in
@@ -241,7 +247,7 @@ passed the check, and `tg doctor` reported nothing blocking) and host-tested
 | O4 Air Unit (`za530`): the check for other mods skips the platform's stock `/vendor/etc/init` files (`stock_vendor_init`, by name) | the refusal without it **seen on hardware** (2026-12-23, factory vendor image: the three stock files listed); the fix **validated on hardware** (smoke re-test, 2026-12-23: a RAM install on the factory vendor image passed the check; `tg doctor`: nothing blocking) and host-tested (`host/core/test/other-mods.test.ts`, `host/core/test/install.test.ts`) |
 | O4 Air Unit (`za530`): persistent install as an opt-in: an install never arms boot start (`tg install --boot-start` refused), `tg boot on`/`off`/`never` and uninstall reach the unit; `persistent_install: false` (no platform today) still refuses them | **host-tested only** (`host/core/test/backend.test.ts`, `host/cli/test/mod-download.test.ts`); validated on hardware on the earlier structure (install and arm), **not covered by the 2026-12-23 bench** |
 | O4 Air Unit (`za530`): core.link runs commit (a RAM install's too), settle, revert, rollback and uninstall in its own domain (`su`, over ADB only; `install_domain: "server"`); `tgd` falls back to `/system/bin/mount -o remount` when the syscall is refused (`remount_command`) | the **RAM commit** in `su`, its one-time `/vendor/tinkerglass` mount point and the stock-`mount` fallback (the bare syscall refused): **validated on hardware** (2026-12-23, charger boot; 2026-12-24, battery boot). The persistent writers (commit proper, settle, revert, rollback, uninstall) are **host-tested only** here (`device/core/link/test/link-domain.test.ts`), their fallback build-checked; validated on the earlier structure (install commit in `su`) |
-| O4 Air Unit (`za530`): boot start through a permanent `/vendor` init stanza: arm and disarm only set the flag, a disarmed or kill-switch boot runs nothing (`boot_trigger: "vendor_init_stanza"`); arming refused by `tgd` and the hosts while the stanza's file (`boot_stanza`) is missing; no `/cache/upgrade_test` trigger is ever planted | **host-tested only** (`device/runtime/tgd/test/tgd-stanza.test.ts`, `tgd-headless.test.ts`, `host/core/test/backend.test.ts`); the stanza boot and the disarmed no-op **validated on hardware on the earlier structure**, where a state marker chose the behaviour; **not covered by the 2026-12-23 bench** |
+| O4 Air Unit (`za530`): boot start through a permanent `/vendor` init stanza: arm and disarm only set the flag, a disarmed or kill-switch boot runs nothing (`boot_trigger: "vendor_init_stanza"`); arming refused by `tgd` and the hosts unless the stanza's file (`boot_stanza`) has a line, not a comment, that runs `boot_stanza_marker`, an unreadable file reported apart from a missing stanza; no `/cache/upgrade_test` trigger is ever planted | **host-tested only** (`device/runtime/tgd/test/tgd-stanza.test.ts`, `tgd-headless.test.ts`, `host/core/test/backend.test.ts`, `host/core/test/session.test.ts`); the marker and the file's readability from `dji_services` **not checked on hardware**; the stanza boot and the disarmed no-op **validated on hardware on the earlier structure**; **not covered by the 2026-12-23 bench** |
 | O4 Air Unit (`za530`): the recovery ladder: safe mode from 3 failed boots (core processes and `core.rescue`, no mod services), pause from 5, a healthy safe-mode boot clears the count; the fixed-size counter (all platforms) | **host-tested only** (`device/runtime/tgd/test/tgd-ladder.test.ts`, `tgd-boot.test.ts`, `host/core/test/session.test.ts`); **validated on hardware on the earlier structure** (power cuts, safe mode, pause, re-arm); **not covered by the 2026-12-23 bench** |
 | O4 Air Unit (`za530`): `core.rescue` keeps root ADB up on USB only (only switches the USB composition when adbd is not running; no TCP port); the USB mode stays off at boot unless `tgd usb on` set it | rescue compiles for za530, its wiring host-tested (`tgd-ladder.test.ts`), no TCP setting checked (`host/core/test/platform-za530.test.ts`), the USB default host-tested (`tgd-headless.test.ts`); the rescue procedure and the headless USB default **validated on hardware on the earlier structure**, where the rescue also set ADB's TCP port; the USB-only rescue is not validated on hardware |
 | O4 Air Unit (`za530`): core.link entering `dji_services` itself (`/proc/self/attr/exec`) for every `tgd` command but the `/vendor` writers (the ADB server the host starts stays in `su`) (the connect check pacing its domain probes after the enforce flip); the headless session and its reload by start time; `tgd` service supervision | **validated on hardware** (2026-12-23, charger boot): the in-process entry, headless health, reload by start time, a killed service restarted after the 1000 ms backoff, and a power cycle returning the stock USB composition; host-tested (`device/core/link/test/link-domain.test.ts`, `device/runtime/tgd/test/tgd-headless.test.ts`, `host/core/test/backend.test.ts`). On a **normal (battery) boot** (2026-12-24): the process domains, a healthy RAM session and `tg reboot` back to stock; the reload and supervision were not repeated there |
