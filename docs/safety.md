@@ -161,11 +161,14 @@ changes getenforce, the kernel sets it again), and the session-domain procedure 
 where the host ran `runcon`, through the shell, or into the installed `tgd` for a start and the USB
 switch, as `runcon` did), and a headless reload is told apart by the session's start time.
 Sessions run from RAM only: a persistent `/vendor` install from `dji_services` is not established
-on this unit, and neither it nor boot start is part of this support.
+on this unit, and neither it nor boot start is part of this support. The contract says so
+(`persistent_install: false`), and `tg` and the app refuse an install to `/vendor`, boot start,
+rollback and uninstall there before anything reaches the unit.
 
 | Item | Status |
 |---|---|
 | O4 Air Unit (`za530`): ADB unlock over `dji_blackbox` (identified by USB product name or beacon, recon probes, staged boot-adb script); SELinux enforce-byte behaviour; the `runcon` session-domain procedure | **validated on hardware on the earlier structure**; in this port host-tested (`host/core/test/airadb.test.ts`, `host/core/test/usb.test.ts`), **not re-validated on za530 hardware** |
+| O4 Air Unit (`za530`): hosts refuse a persistent install, boot start, rollback and uninstall (`persistent_install: false`); a RAM install goes on | **host-tested only** (`host/core/test/backend.test.ts`, `host/cli/test/mod-download.test.ts`); **not yet validated** on hardware |
 | O4 Air Unit (`za530`): core.link entering `dji_services` itself (`/proc/self/attr/exec`) for its server and every `tgd` command; the headless session and its reload by start time | **host-tested only** (`device/core/link/test/link-domain.test.ts`, `device/runtime/tgd/test/tgd-headless.test.ts`, `host/core/test/backend.test.ts`); **not yet validated** on hardware |
 | tgd install transaction, boot decisions, supervisor, fallback, RAM installs, directory tree | host tests (`device/runtime/tgd/test`, `host/core/test`) |
 | TS planner ↔ C index parser | host test |

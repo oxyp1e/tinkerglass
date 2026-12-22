@@ -15,9 +15,9 @@ with `tg dev build --platform=za530` and is not part of a release. Pairing goggl
 | Sound | Piezo buzzer | Piezo buzzer, no speaker or headphone output observed | Unverified |
 | Head tracking | MCU attitude stream through the hub | M7 MCU present, standalone head tracking unverified | No headset |
 | SELinux during a session | Permissive | Enforcing | Enforcing; the host server and every `tgd` command work in the `dji_services` domain |
-| Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Not yet: RAM sessions only; a persistent install comes separately (the `/vendor` remount from `dji_services` is not established on hardware) |
+| Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Not yet: RAM sessions only; hosts refuse a persistent install, its rollback and uninstall (contract `persistent_install: false`); it comes separately (the `/vendor` remount from `dji_services` is not established on hardware) |
 | Try until restart | Available | Unavailable | Available (RAM sessions) |
-| Start at power-on | Optional | Optional, off after installation | Unavailable |
+| Start at power-on | Optional | Optional, off after installation | Unavailable (hosts refuse it) |
 | tinkerglass USB mode | Available | Unavailable | Unavailable (not validated; hosts refuse it) |
 
 ## Porting a mod
@@ -29,7 +29,7 @@ with `tg dev build --platform=za530` and is not part of a release. Pairing goggl
   ARGB8888 row occupies 1536 bytes and is already aligned. A 336-pixel row
   occupies 1344 bytes and needs padding to 1536 bytes.
 - Keep install and session decisions in the [host backend](../host/core/src/backend.ts).
-  Use its capabilities to decide whether to offer a temporary install or USB mode.
+  Use its capabilities to decide whether to offer a persistent install, a temporary install or USB mode.
 
 ## References
 

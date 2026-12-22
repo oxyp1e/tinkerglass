@@ -23,11 +23,13 @@ Newest first.
   enabled over `dji_blackbox`: the host identifies the unit by its USB product name, or else by its
   1 Hz DUML beacon, gates on read-only recon probes, and stages and runs an inert `boot-adb.sh`. The
   values that differ for the air unit live in `contract/firmware.json` `platforms.za530` (headless,
-  bypass key, session access, no tinkerglass USB mode); the Goggles 3 and N3 behaviour is unchanged.
+  bypass key, session access, no tinkerglass USB mode, no persistent install); the Goggles 3 and N3
+  behaviour is unchanged.
   The ADB unlock and the SELinux procedure were validated on hardware on the earlier project
   structure; core.link's own domain entry and the headless session are new here and
   **host-tested only** (see [docs/safety.md](docs/safety.md)). Sessions run from RAM only: a
-  persistent `/vendor` install and boot start on the air unit are not part of this support.
+  persistent `/vendor` install and boot start on the air unit are not part of this support: `tg` and
+  the app refuse them, rollback and uninstall there before anything reaches the unit.
 - Mods and `tgd` can declare a long-running **service** (`service { run }` in `mod.json`): `tgd`
   starts it after the core processes, gives it the mod's run/data/config paths and stops it with the
   session; the goggles supervise a bounded number (`device.json` `limits.max_services`).
