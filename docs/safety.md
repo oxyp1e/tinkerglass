@@ -180,13 +180,14 @@ the RAM commit's remount fallback was exercised on hardware; the rest is build-c
 Sessions run from RAM only: a persistent `/vendor` install from `dji_services` is not established
 on this unit, and neither it nor boot start is part of this support. The contract says so
 (`persistent_install: false`), and `tg` and the app refuse an install to `/vendor`, boot start,
-rollback and uninstall there before anything reaches the unit. The device side matches: a build for
-this platform (`TG_NO_PERSISTENT_INSTALL`) never plants or keeps the `/cache` boot trigger, so a
-leftover armed flag from earlier state cannot make a RAM start revive boot start (it is ignored, and
-logged once); `tgd` and `boot.c` have no persistence effect here. `tgd` itself refuses to arm
-(`tgd arm`, and a settle asked to arm, refused before the receipt changes), and `tgd boot` starts no
-session whatever the armed flag says; disarm, `safe on|off` and a disarming settle keep working
-(host-tested, `device/runtime/tgd/test/tgd-headless.test.ts`).
+rollback and uninstall there before anything reaches the unit. The device side covers boot start
+only: a build for this platform (`TG_NO_PERSISTENT_INSTALL`) never plants or keeps the `/cache` boot
+trigger, so a leftover armed flag from earlier state cannot make a RAM start revive boot start (it is
+ignored, and logged once). `tgd` itself refuses to arm (`tgd arm`, and a settle asked to arm, refused
+before the receipt changes), and `tgd boot` starts no session whatever the armed flag says; disarm,
+`safe on|off` and a disarming settle keep working
+(host-tested, `device/runtime/tgd/test/tgd-headless.test.ts`). `tgd` still accepts `commit` without
+`--ram`, `rollback` and `uninstall` here: refusing persistent `/vendor` operations is the hosts' job.
 
 The hosts' check for other mods before an install (`host/core/src/other-mods.ts`) flags every file in
 `/vendor/etc/init`, which the Goggles have none of in stock. The O4 ships three there, so on
