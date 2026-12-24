@@ -121,7 +121,10 @@ int boot_mode_skip(char *why, size_t n) {
  * sessions run from RAM only. There is no /cache trigger to plant, keep or remove, and a leftover
  * armed flag from earlier state must never make a RAM start plant one. So the trigger files are
  * never touched: plant/ensure/remove do nothing and present() is always false. The armed flag
- * itself is left for an explicit disarm (session.c logs that it is ignored). */
+ * itself is left for an explicit disarm (session.c logs that it is ignored); tgd arm refuses and a
+ * boot starts nothing. The two guards answer different questions: the stanza guard below says HOW
+ * boot start is triggered on a platform, this one WHETHER it can be at all; no contract today sets
+ * both, but a platform without a persistent install never gets boot start from either. */
 #ifdef TG_NO_PERSISTENT_INSTALL
 #define NO_BOOT_PERSIST 1
 #else
