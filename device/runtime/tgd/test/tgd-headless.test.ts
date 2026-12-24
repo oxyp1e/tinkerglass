@@ -172,4 +172,22 @@ describe("headless session (za530)", () => {
     }
     assert.equal(tgd(r, "stop").ok, true);
   });
+
+  for (const [what, line, said, verb] of [["reboot", "rebooting the unit", "the unit reboots", "reboots"],
+    ["off", "powering the unit off", "the unit switches off", "switches off"]] as const) {
+    test(`power ${what} names the unit, not the goggles`, async () => {
+      const r = makeRoot();
+      assert.equal(tgd(r, "commit", stage(r, { link: FAKE_LINK })).ok, true);
+      const no = tgd(r, "power", what);
+      assert.equal(no.error, `no session runs: the session ${verb} the unit (init refuses sys.powerctl to this shell), so the mods have to be running`);
+      const c = session(r, "start");
+      await until(() => healthy(r));
+      const yes = tgd(r, "power", what);
+      assert.deepEqual([yes.ok, yes.line], [true, said]);
+      assert.equal(await exited(c), 0);
+      const log = read(r, "data/tinkerglass/log/tinkerglass.log");
+      assert.ok(log.includes(line), line);
+      assert.doesNotMatch(log, /goggles/);
+    });
+  }
 });

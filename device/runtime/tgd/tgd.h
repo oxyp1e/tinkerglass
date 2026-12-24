@@ -13,6 +13,14 @@
 #define TG_BUILD_VERSION "dev"
 #endif
 
+/* The device as tgd's and core.link's lines name it: an air unit (TG_HEADLESS) is not goggles. A
+ * line whose verb agrees with it has both forms under TG_HEADLESS instead. */
+#ifdef TG_HEADLESS
+#define TGD_UNIT "the unit"
+#else
+#define TGD_UNIT "the goggles"
+#endif
+
 /* Real path of a contract path, or of a file in a contract dir. */
 #define P(buf, abs) tgc_path((buf), sizeof(buf), (abs))
 #define PJ(buf, dir, name) tgc_join((buf), sizeof(buf), (dir), (name))

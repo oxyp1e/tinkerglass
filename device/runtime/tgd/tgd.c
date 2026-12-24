@@ -76,7 +76,7 @@ static void status_text(const tinkerglass_control_v1_TgdStatus *st) {
     printf("disabled: %s\n", yesno(st->disabled));
     printf("attempts: %u of %u\n", (unsigned)st->attempts, (unsigned)st->attempts_max);
     printf("usb: %s at boot start, %s now%s\n", st->usb.enabled ? "on" : "off", st->usb.active ? "active" : "not active",
-           st->usb.restart ? " (restart the goggles once: an older boot.rc is loaded)" : "");
+           st->usb.restart ? " (restart " TGD_UNIT " once: an older boot.rc is loaded)" : "");
     printf("build: %s\n", dash(st->build.current));
     printf("build_installed: %s\n", dash(st->build.installed));
     printf("last_boot: %s\n", dash(st->last_boot));
@@ -313,7 +313,7 @@ static int cmd_stop(void) {
 /* Both only ask, 0 when taken; init's shutdown does the rest. init refuses sys.powerctl to the ADB
  * shell's domain, not to the session's. */
 int tgd_power_reboot(void) {
-    tgc_log('I', "tgd", "rebooting the goggles");
+    tgc_log('I', "tgd", "rebooting " TGD_UNIT);
 #ifdef TG_HOST
     return 0;
 #else
@@ -327,7 +327,7 @@ int tgd_power_reboot(void) {
  * Never a kernel power-off: the MCU is not told and ignores the button until a 30 s press
  * (measured 2026-12-01). */
 int tgd_power_off(void) {
-    tgc_log('I', "tgd", "powering the goggles off");
+    tgc_log('I', "tgd", "powering " TGD_UNIT " off");
 #ifdef TG_HOST
     return 0;
 #else
@@ -347,9 +347,13 @@ int tgd_power_off(void) {
 static int cmd_power(const char *what) {
     if (!what || (strcmp(what, "reboot") && strcmp(what, "off"))) return tgd_fail("usage: tgd power reboot|off");
     int off = !strcmp(what, "off");
+#ifdef TG_HEADLESS
+    if (tgc_power_request(off) == 0) return ok(off ? "the unit switches off" : "the unit reboots");
+#else
     if (tgc_power_request(off) == 0) return ok(off ? "the goggles switch off" : "the goggles reboot");
+#endif
     if (errno == ESRCH)
-        return tgd_fail("no session runs: the session %s the goggles (init refuses sys.powerctl to this "
+        return tgd_fail("no session runs: the session %s " TGD_UNIT " (init refuses sys.powerctl to this "
                         "shell), so the mods have to be running",
                         off ? "switches off" : "reboots");
     return tgd_fail("cannot ask the session: %s", strerror(errno));

@@ -79,16 +79,19 @@ describe("start", () => {
     assert.equal(tgd(r, "status").battery, "97% charging, 25.1 C");
   });
 
-  for (const [what, line] of [["reboot", /rebooting the goggles/], ["off", /powering the goggles off/]] as const) {
+  // the Goggles' wording, pinned (a headless build names the unit: tgd-headless.test.ts)
+  for (const [what, line, said, verb] of [["reboot", /rebooting the goggles/, "the goggles reboot", "reboots"],
+    ["off", /powering the goggles off/, "the goggles switch off", "switches off"]] as const) {
     test(`power ${what} asks the running session, which stops its part and asks`, async () => {
       const r = makeRoot();
       tgd(r, "commit", stage(r));
       const no = tgd(r, "power", what);
       assert.equal(no.ok, false);
-      assert.match(String(no.error), /no session runs/);
+      assert.equal(no.error, `no session runs: the session ${verb} the goggles (init refuses sys.powerctl to this shell), so the mods have to be running`);
       const c = session(r, "start");
       await until(() => read(r, "ui.log").includes("start"));
-      assert.equal(tgd(r, "power", what).ok, true);
+      const yes = tgd(r, "power", what);
+      assert.deepEqual([yes.ok, yes.line], [true, said]);
       assert.equal(await exited(c), 0);
       assert.match(read(r, "data/tinkerglass/log/tinkerglass.log"), line);
       assert.doesNotMatch(ctl(r), /ctl\.start dji_glasses\s*$/, "the UI stays for the shutdown");

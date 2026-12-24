@@ -504,7 +504,7 @@ static void do_power(iface *f, const tinkerglass_control_v1_Power *q, response *
     }
     if (!tgc_session_running()) {
         set_msg(r, tinkerglass_control_v1_Code_CODE_NO_UI,
-                "no session runs: the session %s the goggles, so the mods have to be running",
+                "no session runs: the session %s " TGD_UNIT ", so the mods have to be running",
                 off ? "switches off" : "reboots");
         return;
     }
