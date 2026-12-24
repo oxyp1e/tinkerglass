@@ -65,11 +65,14 @@ interface PlatformFirmware {
   boot_stanza?: string;
   /** the platform's own device.json limits (zv300's UI timings, the O4's recovery ladder) */
   limits?: Record<string, number>;
-  /** evdev code of the key held at power-on for a stock boot, when not device.json's bypass_key */
+  /** evdev code of the key for a stock boot, when not device.json's bypass_key */
   bypass_key_code?: number;
   /** false: tgd's read of the bypass key is not seen working here, so hosts do not offer it
    *  (default true) */
   bypass_key_read?: boolean;
+  /** how hosts word the bypass where it is not the Goggles' BACK: the key's label and when to tap
+   *  it, in seconds after power-on */
+  bypass_key_tap?: { label: string; from_s: number; to_s: number };
   session_access?: SessionAccess;
   adb_unlock?: AdbUnlockConfig;
   selinux_state?: string[];
@@ -155,6 +158,8 @@ export interface FirmwareInfo {
   /** whether hosts offer the bypass key as a way to skip boot start (contract bypass_key_read,
    *  default true) */
   bypassKey: boolean;
+  /** the key's label and when to tap it (contract bypass_key_tap), else null: the Goggles' BACK */
+  bypassKeyTap: { label: string; fromS: number; toS: number } | null;
   /** whether the platform takes a persistent install (contract persistent_install, default true) */
   persistentInstall: boolean;
   /** failed boot starts in a row from which the next boot runs safe mode (no mod services), and
@@ -196,6 +201,7 @@ export function firmwareInfo(version: string | null, platform: string = targetPl
     headless: p?.headless === true,
     usbMode: p?.usb_mode !== false,
     bypassKey: p?.bypass_key_read !== false,
+    bypassKeyTap: p?.bypass_key_tap ? { label: p.bypass_key_tap.label, fromS: p.bypass_key_tap.from_s, toS: p.bypass_key_tap.to_s } : null,
     persistentInstall: p?.persistent_install !== false,
     bootAttemptsSafe: p?.limits?.boot_attempts_safe ?? device.limits.boot_attempts_safe,
     bootAttemptsMax: p?.limits?.boot_attempts_max ?? device.limits.boot_attempts_max,

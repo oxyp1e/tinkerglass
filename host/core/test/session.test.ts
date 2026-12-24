@@ -119,7 +119,7 @@ test("boot start state: the safe band between on and paused (the O4: safe at 3, 
   assert.equal(lastBoot(st({ last_boot: "2026-12-21T08:00:00.000Z safe mode: mod services off after repeated unhealthy starts" }))!.tone, "warn");
 });
 
-test("boot start note: the Goggles' wording stays, the O4's names no stock menu, BACK or /cache", () => {
+test("boot start note: the Goggles' wording stays, the O4's names BIND and no stock menu, BACK or /cache", () => {
   const goggles = {
     what: "The mods start by themselves at every normal power-on, about 20 s in, after the stock menu.",
     oneBoot: ["you tap BACK repeatedly in the first ~25 s after power-on", "the goggles start in charging mode (switched off on USB)", "DJI is about to test a firmware update"],
@@ -132,10 +132,16 @@ test("boot start note: the Goggles' wording stays, the O4's names no stock menu,
     assert.deepEqual(n.untilOn.items.slice(1), goggles.untilOn);
   }
   const o4 = firmwareInfo("01.00.0400", "za530");
-  assert.equal(o4.bypassKey, false, "the BIND read is not seen working (contract bypass_key_read)");
+  assert.equal(o4.bypassKey, true, "BIND is read by its events during the bypass window (contract bypass_key_read)");
+  assert.deepEqual(o4.bypassKeyTap, { label: "BIND", fromS: 10, toS: 20 });
   const n = bootStartNote("here", o4), text = bootStartText("with tg boot on", o4);
   assert.equal(n.what, "The mods start by themselves at every normal power-on.");
-  assert.deepEqual(n.oneBoot.items, ["the unit boots from USB power only (charger mode)"]);
+  assert.deepEqual(n.oneBoot.items, ["you tap BIND repeatedly from about 10 to 20 s after power-on", "the unit boots from USB power only (charger mode)"]);
+  // the label and the times are the contract's
+  const other = bootStartNote("here", { ...o4, bypassKeyTap: { label: "PAIR", fromS: 5, toS: 9 } });
+  assert.equal(other.oneBoot.items[0], "you tap PAIR repeatedly from about 5 to 9 s after power-on");
+  // a platform whose key read is not seen working is not told to use it
+  assert.deepEqual(bootStartNote("here", { ...o4, bypassKey: false }).oneBoot.items, ["the unit boots from USB power only (charger mode)"]);
   assert.deepEqual(n.untilOn.items.slice(1), ["DJI updated the unit's firmware", `the init stanza that runs tgd boot (${o4.bootStanza}) is gone`]);
   assert.doesNotMatch(text, /BACK|goggles|stock menu|cache|firmware update/);
   // the pause and the last boot say the same
@@ -143,7 +149,7 @@ test("boot start note: the Goggles' wording stays, the O4's names no stock menu,
   assert.equal(bootStartPause(moved), "the goggles' firmware changed since the install");
   assert.equal(bootStartPause(moved, o4.bootStanza, o4.headless), "the unit's firmware changed since the install");
   assert.equal(lastBoot(st({ last_boot: "bypassed: BACK at power-on" }))!.text, "Skipped: BACK at power-on");
-  assert.equal(lastBoot(st({ last_boot: "bypassed: button at power-on" }))!.text, "Skipped: a button held at power-on");
+  assert.equal(lastBoot(st({ last_boot: "bypassed: button at power-on" }))!.text, "Skipped: a button pressed during boot");
   assert.equal(bootOffText(firmwareInfo("01.00.1600", "zv902").bootStanza), "boot start off (the trigger is removed)");
   assert.equal(bootOffText(o4.bootStanza), `boot start off (disarmed; the stanza in ${o4.bootStanza} stays and starts nothing)`);
 });

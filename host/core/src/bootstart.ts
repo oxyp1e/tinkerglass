@@ -8,13 +8,15 @@ import type { TgdStatus } from "./tgd.ts";
 const count = (n: number) => ["no", "one", "two", "three", "four", "five"][n] ?? String(n);
 
 /** The contract facts the note depends on: thresholds (the O4's safe mode), whether there is a
- *  stock UI, the boot trigger and whether the bypass key is offered. Without them, the Goggles'. */
-export type BootStartFacts = Partial<Pick<FirmwareInfo, "bootAttemptsSafe" | "bootAttemptsMax" | "headless" | "bootStanza" | "bypassKey">>;
+ *  stock UI, the boot trigger, whether the bypass key is offered and how it is worded. Without
+ *  them, the Goggles'. */
+export type BootStartFacts = Partial<Pick<FirmwareInfo, "bootAttemptsSafe" | "bootAttemptsMax" | "headless" | "bootStanza" | "bypassKey" | "bypassKeyTap">>;
 
 /** The rules, in plain words. `again` names how to switch it on again ("here", "tg boot on");
  *  `fw` gives these goggles' own facts. A headless unit has no stock menu and boots from a stanza
  *  (no /cache trigger, so no DJI update test or cache wipe applies); a unit whose bypass-key read
- *  is not seen working is not told to use it. */
+ *  is not seen working is not told to use it, and one with its own key is told its label and when
+ *  to tap it (contract bypass_key_tap). */
 export function bootStartNote(again = "here", fw?: BootStartFacts) {
   const max = fw?.bootAttemptsMax ?? device.limits.boot_attempts_max, safe = fw?.bootAttemptsSafe ?? max;
   const headless = fw?.headless === true, stanza = !!fw?.bootStanza;
@@ -29,7 +31,7 @@ export function bootStartNote(again = "here", fw?: BootStartFacts) {
     oneBoot: {
       title: "Skipped for one boot only",
       items: [
-        ...(fw?.bypassKey === false ? [] : ["you tap BACK repeatedly in the first ~25 s after power-on"]),
+        ...(fw?.bypassKey === false ? [] : [bypassTap(fw?.bypassKeyTap)]),
         headless ? "the unit boots from USB power only (charger mode)" : "the goggles start in charging mode (switched off on USB)",
         ...(stanza ? [] : ["DJI is about to test a firmware update"]),
       ],
@@ -43,6 +45,14 @@ export function bootStartNote(again = "here", fw?: BootStartFacts) {
       ],
     },
   };
+}
+
+/** How to skip one boot with the bypass key: the platform's key and when to tap it, else the
+ *  Goggles' BACK. */
+function bypassTap(tap?: FirmwareInfo["bypassKeyTap"]): string {
+  return tap
+    ? `you tap ${tap.label} repeatedly from about ${tap.fromS} to ${tap.toS} s after power-on`
+    : "you tap BACK repeatedly in the first ~25 s after power-on";
 }
 
 /** What `tg boot off` did: on a stanza platform the stanza stays (a /vendor file) and the armed
@@ -124,7 +134,7 @@ export function lastBoot(s: TgdStatus | null): { at: Date | null; text: string; 
     [/^ok\b/, "Started fine", "ok"],
     [/^safe mode/, "Safe mode: the mods' programs held back", "warn"],
     [/^bypassed: BACK/, "Skipped: BACK at power-on", "idle"],
-    [/^bypassed/, "Skipped: a button held at power-on", "idle"],
+    [/^bypassed/, "Skipped: a button pressed during boot", "idle"],
     [/^skipped: firmware build changed/, "Skipped: the firmware changed", "warn"],
     [/^skipped: /, "S" + what.slice(1), "idle"],
     [/^paused/, "Paused after starts that went wrong", "bad"],
