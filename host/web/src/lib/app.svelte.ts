@@ -16,6 +16,7 @@ import { bootStartState, type BootStartState } from "#core/bootstart.ts";
 import { requireBundleFor, readBundle, sha256Hex, type Bundle } from "#core/bundle.ts";
 import { platformName, detectPlatform, device, firmwareFromBuild, firmwareInfo, targetPlatform, type FirmwareInfo } from "#core/contract.ts";
 import { sleep } from "#core/device.ts";
+import { deviceWords, powerText } from "#core/words.ts";
 import type { GitHubRelease } from "#core/github-mod.ts";
 import { isHealthy, suspect, type TgdStatus } from "#core/tgd.ts";
 import { backendOf, requirePart, type HostOpts, type ServiceChannel } from "#core/backend.ts";
@@ -230,6 +231,7 @@ class App {
   private session(): SessionOpts & HostOpts {
     return {
       log: this.log,
+      firmware: this.fw ?? undefined,
       service: this.serviceChannel,
       session: (p) => { if (this.progress) { this.progress.session = p; this.progress.sessionAt = Date.now(); } },
       running: (s) => { this.status = s; },
@@ -289,7 +291,7 @@ class App {
     this.op = { kind, title };
     // a restart of a running session reloads its UI (no stock UI, nothing to settle); a stopped
     // one starts, and tgd logs a settle wait if the stock UI is young (the view picks it up)
-    this.progress = timeline(["start", "health"], Date.now(), { step: "start" });
+    this.progress = timeline(["start", "health"], Date.now(), { step: "start", headless: !!this.fw?.headless });
     try {
       const r = await fn();
       this.status = r.status;
@@ -858,7 +860,8 @@ class App {
   private markLost() {
     this.lost = true;
     this.healthFails = 0;
-    this.log("the goggles stopped answering; waiting for them to come back");
+    const w = deviceWords(this.fw);
+    this.log(`${w.the} stopped answering; waiting for ${w.them} to come back`);
   }
 
   /** WebUSB's disconnect: the goggles were unplugged (or their port reset). Not while an
@@ -873,7 +876,8 @@ class App {
     this.lost = true;
     this.healthFails = 0;
     this.outdated = null;   // other goggles may come next; these say so again at their next hello
-    this.log("the goggles were unplugged");
+    const w = deviceWords(this.fw);
+    this.log(`${w.the} ${w.were} unplugged`);
   }
 
   /** The goggles are on the bus again (or the user asked): the link first, else ADB, which can
@@ -1124,7 +1128,7 @@ class App {
         title: opts.ram ? "Trying the mods" : opts.downgrade ? `Downgrading to ${bundle.meta.version}` : update ? `Updating to ${bundle.meta.version}` : "Installing tinkerglass",
       };
       this.progress = timeline(["check", "prepare", "upload", "commit", "start", "health"], Date.now(), {
-        totalHint: this.uploadBytes(bundle, mods), priorRate: storedNumber("tg.rate"),
+        totalHint: this.uploadBytes(bundle, mods), priorRate: storedNumber("tg.rate"), headless: !!this.fw?.headless,
       });
       this.finalCheck = false;
       this.bootOffRequested = false;
@@ -1304,14 +1308,16 @@ class App {
   /** The running session does it, asked through the control protocol. The page loses USB and
    *  picks the goggles up again once they are back. */
   reboot = () => this.guard("Rebooting", async () => {
+    const fw = this.fw;
     await this.g!.link.power(false);
-    this.log("the goggles are rebooting");
+    this.log(powerText(fw, false));
   });
 
   /** They stay off until the power button. */
   powerOff = () => this.guard("Switching off", async () => {
+    const fw = this.fw;
     await this.g!.link.power(true);
-    this.log("the goggles are switching off");
+    this.log(powerText(fw, true));
   });
 
   /** Start the mods (they are stopped: no link). */

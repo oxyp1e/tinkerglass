@@ -5,6 +5,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { app } from "#web/app.svelte.ts";
+  import { phaseText, workingText } from "#web/device-text.ts";
   import BootStart from "./BootStart.svelte";
   import Developer from "./Developer.svelte";
   import Icon from "./Icon.svelte";
@@ -89,7 +90,7 @@
     return () => { live = false; };
   });
   const sd = $derived(info ? sdCard(info.disks) : null);
-  const titles = { running: "Mods are running", starting: "Mods are starting", paused: "Mods are paused", stopped: "Mods are stopped", lost: "Lost the goggles" };
+  const words = $derived(phaseText(app.fw, !!s?.ram, app.bootState === "on"));
 </script>
 
 <div class="stack">
@@ -98,15 +99,13 @@
       <div class="lead">
         <span class="state"><span class="dot" class:live={phase === "running"}></span></span>
         <div class="stack tight">
-          <h2>{titles[phase]}</h2>
+          <h2>{words.titles[phase]}</h2>
           <p class="muted">
-            {#if phase === "lost"}The page lost its connection to the goggles (the cable, the USB port,
-            or another program took them over). This page picks them up again by itself once
-            they are back. If the goggles were switched off and on, click Reconnect.
-            {:else if phase === "running"}Find them in the goggles' menu{s?.ram ? " until the goggles restart (this is a try)" : app.bootState === "on" ? ", now and after every power-on" : " until you switch the goggles off"}.
-            {:else if phase === "starting"}The goggles' menu is restarting with the mods.
+            {#if phase === "lost"}{words.lost}
+            {:else if phase === "running"}{words.running}
+            {:else if phase === "starting"}{words.starting}
             {:else if phase === "paused"}Start at power-on is set to never (<code>tg boot never</code>): no mods start, here or at power-on.
-            {:else}The goggles show their normal menu. Start the mods to use them.{/if}
+            {:else}{words.stopped}{/if}
           </p>
         </div>
       </div>
@@ -134,7 +133,7 @@
       <span class="chip" class:warn={!fwOk}><Icon name={fwOk ? "check" : "alert"} size={15} /> Firmware {app.fw?.version ?? "unknown"}{fwOk ? "" : " · untested"}</span>
       <span class="chip"><Icon name="chip" size={15} /> tinkerglass {s?.version ?? ""}{s?.ram ? " · try" : ""}{#if s?.ram}
           <button class="link" onclick={app.endTry} disabled={!!app.busy}
-            title="Ends the temporary install now, as a restart would: the stock UI comes back and the installed version on the goggles is current again.">End try</button>{/if}</span>
+            title={workingText(app.fw).endTry}>End try</button>{/if}</span>
       {#if s?.battery}
         {@const b = s.battery}
         {@const temp = (b.temp_c10 / 10).toFixed(1)}

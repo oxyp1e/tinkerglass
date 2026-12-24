@@ -50,6 +50,11 @@ Newest first.
   session; the goggles supervise a bounded number (`device.json` `limits.max_services`).
 - `tgd status` skips index records it does not know, so it reports an install a later version
   wrote; commit, start and a rollback to such an install still refuse them.
+- On the O4, `tg reboot`, `tg shutdown`, the app's power box, status card, progress card and
+  lost-link messages, and `tgd`'s power, USB and RAM-try lines say "the unit" instead of "the
+  goggles" and name no menu, from the contract's `headless` value; so do the persistent install,
+  rollback and uninstall messages, which the O4 does not reach yet. The Goggles 3 and N3 text is
+  unchanged.
 
 ### Tooling
 
