@@ -1,7 +1,8 @@
 // Session ADB on an air unit over DUML (the O4 Air Unit, platforms.<id>.adb_unlock). An air unit
 // does not answer the goggles' handshake; it emits a 1 Hz DUML identity beacon. We identify it by
 // that beacon, gate on read-only recon probes (a build this was not verified on is left untouched),
-// stage one inert script in DJI's data dir, verify it landed, and run it. The script re-toggles
+// refuse when the target path already holds a foreign script, stage one inert script in DJI's data
+// dir, verify it landed, and run it. The script re-toggles
 // sys.usb.config on the device, so the DUML pipe drops mid-run and no reply is the expected
 // outcome; a power cycle restores the stock USB composition.
 //
@@ -171,6 +172,20 @@ export async function airUnlock(
       if (probe.required && rc !== AIR_RC.OK)
         throw new Error(`the recon probe "${probe.label}" failed (${airRcVerdict(rc)}) — wrong build or no handler on this firmware; nothing was written`);
     }
+    // Guard: never truncate a file another tool staged at this path. OpenDJI / N3 ROOT also use
+    // /data/dji/boot-adb.sh (bootadb.ts moved its own script to tg-adb.sh for exactly this reason),
+    // and we do not restore what we overwrite. The inject channel returns only an rc, so a command
+    // whose rc answers the question gates the write: absent (`test ! -e`) or already byte-for-byte
+    // our own script (`grep -qxF` — `echo '<script>'` below writes just that one line plus a
+    // trailing newline, so a whole-line fixed match is exact) → OK; anything else, or a timeout
+    // (null), aborts with nothing written.
+    const guardRc = await inject(dev, epOut, reader, cfg, u, seq,
+      `test ! -e ${u.script_path} || grep -qxF '${u.script}' ${u.script_path}`);
+    log(`  guard ${u.script_path}: ${airRcVerdict(guardRc)}`);
+    if (guardRc === AIR_RC.SHELL_RAN)
+      throw new Error(`${u.script_path} already holds another tool's script; tinkerglass will not replace it — move it aside and retry`);
+    if (guardRc !== AIR_RC.OK)
+      throw new Error(`could not check ${u.script_path} (${airRcVerdict(guardRc)}); nothing was written`);
     const dir = u.script_path.slice(0, u.script_path.lastIndexOf("/"));
     const writeRc = await inject(dev, epOut, reader, cfg, u, seq, `mkdir -p ${dir};echo '${u.script}' > ${u.script_path}`);
     log(`  write ${u.script_path}: ${airRcVerdict(writeRc)}`);

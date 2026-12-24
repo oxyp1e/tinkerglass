@@ -25,7 +25,9 @@ Newest first.
   remount `/vendor` there, and `tgd` remounts with the stock `mount` program where the bare syscall
   is refused. Root ADB is
   enabled over `dji_blackbox`: the host identifies the unit by its USB product name, or else by its
-  1 Hz DUML beacon, gates on read-only recon probes, and stages and runs an inert `boot-adb.sh`. The
+  1 Hz DUML beacon, gates on read-only recon probes, and stages and runs an inert `boot-adb.sh`;
+  it first checks the path over the same channel and refuses when it already holds a foreign
+  script (another tool's), writing nothing. The
   values that differ for the air unit live in `contract/firmware.json` `platforms.za530` (headless,
   bypass key, session access, the `/vendor` writers' domain and remount program, no tinkerglass USB
   mode, no persistent install); the Goggles 3 and N3

@@ -106,6 +106,47 @@ describe("airadb: unlock sequence", () => {
     assert.ok(!p.sent.some((c) => c.startsWith("mkdir -p")), "no write was attempted");
   });
 
+  // The guard command injected before the write (airadb.ts): OK when the path is absent or already
+  // holds our own script, non-OK/null otherwise. These fakes answer only that command specially.
+  const isGuard = (cmd: string) => cmd.startsWith(`test ! -e ${U.script_path}`);
+
+  test("no file at the path: the guard passes and the script is staged", async () => {
+    // `test ! -e … || grep …` returns OK (0) when the file is absent; everything else is OK too.
+    const p = fakePipe({ rcFor: () => AIR_RC.OK, dropAfterRun: true });
+    const res = await airUnlock(p, 4, 5, CFG, U, () => {});
+    assert.deepEqual(res, { device: "ZA530-0001" });
+    assert.ok(p.sent.some(isGuard), "the guard ran");
+    assert.ok(p.sent.some((c) => c.startsWith("mkdir -p")), "and the script was staged");
+  });
+
+  test("our own identical script already present: the guard passes and the write proceeds", async () => {
+    // grep -qxF matches, so the guard returns OK just as the absent case does.
+    const p = fakePipe({ rcFor: () => AIR_RC.OK, dropAfterRun: true });
+    const res = await airUnlock(p, 4, 5, CFG, U, () => {});
+    assert.deepEqual(res, { device: "ZA530-0001" });
+    assert.ok(p.sent.some((c) => c.startsWith("mkdir -p")), "the write proceeded");
+  });
+
+  test("a foreign script at the path: the guard refuses before any write", async () => {
+    // grep -qxF finds no matching line, so system() rc != 0 → SHELL_RAN.
+    const p = fakePipe({ rcFor: (cmd) => (isGuard(cmd) ? AIR_RC.SHELL_RAN : AIR_RC.OK) });
+    await assert.rejects(airUnlock(p, 4, 5, CFG, U, () => {}), /already holds another tool's script/);
+    assert.ok(!p.sent.some((c) => c.startsWith("mkdir -p")), "no write was attempted");
+  });
+
+  test("a guard the handler rejects is reported as such, not as a foreign script", async () => {
+    const p = fakePipe({ rcFor: (cmd) => (isGuard(cmd) ? AIR_RC.FILTERED : AIR_RC.OK) });
+    await assert.rejects(airUnlock(p, 4, 5, CFG, U, () => {}), /could not check .*; nothing was written/);
+    assert.ok(!p.sent.some((c) => c.startsWith("mkdir -p")), "no write was attempted");
+  });
+
+  test("the guard timing out (no reply) also refuses before any write", async () => {
+    const p = fakePipe({ rcFor: (cmd) => (isGuard(cmd) ? null : AIR_RC.OK) });
+    await assert.rejects(airUnlock(p, 4, 5, CFG, { ...U, reply_ms: 80, busy_ms: 80 }, () => {}),
+      /could not check \/data\/dji\/boot-adb\.sh \(no reply\); nothing was written/);
+    assert.ok(!p.sent.some((c) => c.startsWith("mkdir -p")), "no write was attempted");
+  });
+
   test("no beacon on this pipe returns null (another interface or a stock unit)", async () => {
     const p = fakePipe({ rcFor: okUnlessProbeFails(), withBeacon: false });
     const res = await airUnlock(p, 4, 5, CFG, { ...U, beacon: { ...U.beacon, wait_ms: 120 } }, () => {});
