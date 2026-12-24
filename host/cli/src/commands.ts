@@ -12,7 +12,7 @@ import { connectAdb, serverOf, type Server } from "../../core/src/adblink.ts";
 import { TimelineWindow, type TimelineRow } from "./timeline.ts";
 import { LinkGoggles, LogJoin } from "../../core/src/goggles.ts";
 import { Code, Role, Topic, UsbAction } from "../../core/src/link.ts";
-import { bootStartText } from "../../core/src/bootstart.ts";
+import { bootOffText, bootStartText } from "../../core/src/bootstart.ts";
 import { launchApp } from "../../core/src/apps.ts";
 import { backendOf, requirePart, type ServiceChannel } from "../../core/src/backend.ts";
 import { installsEnforcing } from "../../core/src/selinux.ts";
@@ -720,7 +720,7 @@ deviceOptions(program.command("boot").description("start at power-on: on = at ev
     if (mode === "on") await usbIfWanted(g, o(r.out));
     r.out(mode === "on" ? armedNote(fw)
       : mode === "never" ? "never: no session starts, at power-on or by hand (the kill switch), until tg boot on or off"
-      : `boot start off (the trigger is removed)${s?.ram ? "; to turn it on again: tg dev push --undo (or a restart), then tg boot on" : ""}`, res);
+      : `${bootOffText(fw.bootStanza)}${s?.ram ? "; to turn it on again: tg dev push --undo (or a restart), then tg boot on" : ""}`, res);
     return 0;
     });
   }));

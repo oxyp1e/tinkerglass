@@ -7,36 +7,52 @@ import type { TgdStatus } from "./tgd.ts";
 
 const count = (n: number) => ["no", "one", "two", "three", "four", "five"][n] ?? String(n);
 
+/** The contract facts the note depends on: thresholds (the O4's safe mode), whether there is a
+ *  stock UI, the boot trigger and whether the bypass key is offered. Without them, the Goggles'. */
+export type BootStartFacts = Partial<Pick<FirmwareInfo, "bootAttemptsSafe" | "bootAttemptsMax" | "headless" | "bootStanza" | "bypassKey">>;
+
 /** The rules, in plain words. `again` names how to switch it on again ("here", "tg boot on");
- *  `fw` gives these goggles' own thresholds (the O4's safe mode). */
-export function bootStartNote(again = "here", fw?: Pick<FirmwareInfo, "bootAttemptsSafe" | "bootAttemptsMax">) {
+ *  `fw` gives these goggles' own facts. A headless unit has no stock menu and boots from a stanza
+ *  (no /cache trigger, so no DJI update test or cache wipe applies); a unit whose bypass-key read
+ *  is not seen working is not told to use it. */
+export function bootStartNote(again = "here", fw?: BootStartFacts) {
   const max = fw?.bootAttemptsMax ?? device.limits.boot_attempts_max, safe = fw?.bootAttemptsSafe ?? max;
+  const headless = fw?.headless === true, stanza = !!fw?.bootStanza;
+  const unit = headless ? "the unit's" : "the goggles'";
   return {
     safe: safe < max
       ? `After ${count(safe)} starts in a row that failed, the next ones run in safe mode: the core processes, but not the mods' own programs, until a start runs cleanly.`
       : null,
-    what: "The mods start by themselves at every normal power-on, about 20 s in, after the stock menu.",
+    what: headless
+      ? "The mods start by themselves at every normal power-on."
+      : "The mods start by themselves at every normal power-on, about 20 s in, after the stock menu.",
     oneBoot: {
       title: "Skipped for one boot only",
       items: [
-        "you tap BACK repeatedly in the first ~25 s after power-on",
-        "the goggles start in charging mode (switched off on USB)",
-        "DJI is about to test a firmware update",
+        ...(fw?.bypassKey === false ? [] : ["you tap BACK repeatedly in the first ~25 s after power-on"]),
+        headless ? "the unit boots from USB power only (charger mode)" : "the goggles start in charging mode (switched off on USB)",
+        ...(stanza ? [] : ["DJI is about to test a firmware update"]),
       ],
     },
     untilOn: {
       title: `Turned off until you switch it on again ${again}`,
       items: [
         `${count(max)} starts in a row failed to run ${device.limits.health_check_s} s without trouble (a crash, a hang, or a power cut or switch-off in that time)`,
-        "DJI updated the goggles' firmware",
-        "DJI cleared the goggles' cache",
+        `DJI updated ${unit} firmware`,
+        stanza ? `the init stanza that runs tgd boot (${fw!.bootStanza}) is gone` : "DJI cleared the goggles' cache",
       ],
     },
   };
 }
 
+/** What `tg boot off` did: on a stanza platform the stanza stays (a /vendor file) and the armed
+ *  flag alone is cleared, elsewhere the trigger goes. */
+export function bootOffText(bootStanza?: string | null): string {
+  return `boot start off (${bootStanza ? `disarmed; the stanza in ${bootStanza} stays and starts nothing` : "the trigger is removed"})`;
+}
+
 /** The note as text lines (the CLI). */
-export function bootStartText(again: string, fw?: Pick<FirmwareInfo, "bootAttemptsSafe" | "bootAttemptsMax">): string {
+export function bootStartText(again: string, fw?: BootStartFacts): string {
   const n = bootStartNote(again, fw);
   return [n.what, `${n.oneBoot.title}: ${n.oneBoot.items.join("; ")}.`, ...(n.safe ? [n.safe] : []), `${n.untilOn.title}: ${n.untilOn.items.join("; ")}.`].join("\n");
 }
@@ -68,13 +84,14 @@ export function bootStanzaProblem(s: TgdStatus | null, bootStanza?: string | nul
 }
 
 /** Why an armed boot start does nothing until it is switched on again; null when it will run.
- *  `bootStanza`: the platform's contract boot_stanza, whose file is its boot trigger. */
-export function bootStartPause(s: TgdStatus | null, bootStanza?: string | null): string | null {
+ *  `bootStanza`: the platform's contract boot_stanza, whose file is its boot trigger; `headless`:
+ *  an air unit, not goggles. */
+export function bootStartPause(s: TgdStatus | null, bootStanza?: string | null, headless = false): string | null {
   if (!s?.armed) return null;
   const failed = failedStarts(s);
   if (failed >= s.attempts_max)
     return `${count(failed)} starts in a row didn't run ${device.limits.health_check_s} s without trouble`;
-  if (s.build.installed && s.build.current !== s.build.installed) return "the goggles' firmware changed since the install";
+  if (s.build.installed && s.build.current !== s.build.installed) return `${headless ? "the unit's" : "the goggles'"} firmware changed since the install`;
   if (s.boot_trigger === false)
     return bootStanzaProblem(s, bootStanza) ?? "the boot trigger is missing (DJI cleared the cache or updated the goggles)";
   return null;
@@ -106,7 +123,8 @@ export function lastBoot(s: TgdStatus | null): { at: Date | null; text: string; 
   const map: [RegExp, string, "ok" | "warn" | "bad" | "idle"][] = [
     [/^ok\b/, "Started fine", "ok"],
     [/^safe mode/, "Safe mode: the mods' programs held back", "warn"],
-    [/^bypassed/, "Skipped: BACK at power-on", "idle"],
+    [/^bypassed: BACK/, "Skipped: BACK at power-on", "idle"],
+    [/^bypassed/, "Skipped: a button held at power-on", "idle"],
     [/^skipped: firmware build changed/, "Skipped: the firmware changed", "warn"],
     [/^skipped: /, "S" + what.slice(1), "idle"],
     [/^paused/, "Paused after starts that went wrong", "bad"],

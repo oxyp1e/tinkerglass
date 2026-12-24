@@ -67,6 +67,9 @@ interface PlatformFirmware {
   limits?: Record<string, number>;
   /** evdev code of the key held at power-on for a stock boot, when not device.json's bypass_key */
   bypass_key_code?: number;
+  /** false: tgd's read of the bypass key is not seen working here, so hosts do not offer it
+   *  (default true) */
+  bypass_key_read?: boolean;
   session_access?: SessionAccess;
   adb_unlock?: AdbUnlockConfig;
   selinux_state?: string[];
@@ -149,6 +152,9 @@ export interface FirmwareInfo {
   headless: boolean;
   /** whether the platform has the tinkerglass USB mode (contract usb_mode, default true) */
   usbMode: boolean;
+  /** whether hosts offer the bypass key as a way to skip boot start (contract bypass_key_read,
+   *  default true) */
+  bypassKey: boolean;
   /** whether the platform takes a persistent install (contract persistent_install, default true) */
   persistentInstall: boolean;
   /** failed boot starts in a row from which the next boot runs safe mode (no mod services), and
@@ -189,6 +195,7 @@ export function firmwareInfo(version: string | null, platform: string = targetPl
     bootStanza: p?.boot_stanza ?? null,
     headless: p?.headless === true,
     usbMode: p?.usb_mode !== false,
+    bypassKey: p?.bypass_key_read !== false,
     persistentInstall: p?.persistent_install !== false,
     bootAttemptsSafe: p?.limits?.boot_attempts_safe ?? device.limits.boot_attempts_safe,
     bootAttemptsMax: p?.limits?.boot_attempts_max ?? device.limits.boot_attempts_max,

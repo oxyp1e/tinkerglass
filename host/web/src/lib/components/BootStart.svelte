@@ -11,12 +11,13 @@
   const note = $derived(bootStartNote("here", app.fw ?? undefined));
   const s = $derived(app.status);
   const bs = $derived(app.bootState);
-  const pause = $derived(bootStartPause(s, app.fw?.bootStanza));
+  const pause = $derived(bootStartPause(s, app.fw?.bootStanza, app.fw?.headless));
   const stanza = $derived(bootStanzaProblem(s, app.fw?.bootStanza));
   const safe = $derived(bootStartSafe(s, app.fw?.bootAttemptsSafe));
   const failed = $derived(failedStarts(s));
   const lb = $derived(lastBoot(s));
   const ram = $derived(!!s?.ram);
+  const unit = $derived(app.fw?.headless ? "the unit" : "the goggles");
   const fmt = (d: Date) => d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   let more = $state(false);
   // a try can't start at power-on (a restart ends it): offer what makes it possible instead
@@ -30,7 +31,7 @@
       <span class="ico"><Icon name="power" size={22} /></span>
       <div class="stack tight">
         <h3>Temporary install</h3>
-        <span class="small muted">It runs until the goggles restart. Install it to keep it; then it can also start at power-on.</span>
+        <span class="small muted">It runs until {unit} restart{app.fw?.headless ? "s" : ""}. Install it to keep it; then it can also start at power-on.</span>
       </div>
     </div>
     <button class="primary" onclick={keep} disabled={!!app.busy}><Icon name="download" size={18} /> Install to keep it</button>
@@ -48,7 +49,7 @@
           {:else if bs === "on"}On: {note.what.replace(/^The mods/, "the mods")}
           {:else if bs === "safe"}On, in safe mode: it starts at power-on without the mods' own programs, so you can connect and fix them.
           {:else if bs === "paused"}Turned itself off. It stays off until you turn it on again.
-          {:else}Off: after a power-off the goggles start as usual, without mods, until you start them here.{/if}
+          {:else}Off: after a power-off {unit} start{app.fw?.headless ? "s" : ""} as usual, without mods, until you start them here.{/if}
         </span>
       </div>
     </div>

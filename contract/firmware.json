@@ -80,6 +80,8 @@
       "$comment_headless": "An air unit: no screen, no menu, no dji_glasses. headless: tgd runs the session's core processes and services only (TG_HEADLESS in its contract header); core mods list the platforms they run on. bypass_key_code: the key held at power-on for a stock boot, the gpio-keys modempair_key (BIND), read on 01.00.0400.",
       "headless": true,
       "bypass_key_code": 200,
+      "$comment_bypass_key_read": "bypass_key_read false: tgd is built to read the bypass key here, but its read (EVIOCGKEY) did not see BIND held on 01.00.0400 (2026-12-23), so hosts do not offer the key as a way to skip boot start (default true).",
+      "bypass_key_read": false,
       "$comment_usb_mode": "usb_mode false: the tinkerglass USB mode (link interfaces, streams) is not validated on this unit, so hosts refuse it.",
       "usb_mode": false,
       "$comment_stock_vendor_init": "The /vendor/etc/init files the stock firmware ships (the Goggles have none). The hosts' check for other mods flags every file there except these, matched by name only: openO4 appends its boot stanza inside init.e3t.usb.rc, so content is not compared. Read on 01.00.0400 from a unit with the factory vendor image restored (2026-12-23); the install refusal they caused without this list was seen on hardware, the fix is host-tested only (docs/safety.md).",
