@@ -59,6 +59,8 @@ interface PlatformFirmware {
   /** false: no persistent install on this platform, so no boot start, rollback or uninstall either;
    *  RAM sessions only (default true) */
   persistent_install?: boolean;
+  /** file names in /vendor/etc/init that the platform's stock firmware ships (names only) */
+  stock_vendor_init?: string[];
   /** evdev code of the key held at power-on for a stock boot, when not device.json's bypass_key */
   bypass_key_code?: number;
   session_access?: SessionAccess;
@@ -223,6 +225,11 @@ export function firmwareFromIncremental(incremental: string, platform: string = 
     if (e.incremental && e.incremental === v) return formal;
   return null;
 }
+
+/** The /vendor/etc/init file names a platform ships in stock (contract stock_vendor_init); none for
+ *  an unknown platform. */
+export const stockVendorInit = (platform: string | null): readonly string[] =>
+  (platform && platforms[platform]?.stock_vendor_init) || [];
 
 /** The dji_blackbox ADB command config of a platform, or null when it has none. */
 export function blackboxConfig(platform: string): BlackboxConfig | null {

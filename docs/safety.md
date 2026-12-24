@@ -185,9 +185,20 @@ this platform (`TG_NO_PERSISTENT_INSTALL`) never plants or keeps the `/cache` bo
 leftover armed flag from earlier state cannot make a RAM start revive boot start (it is ignored, and
 logged once); `tgd` and `boot.c` have no persistence effect here.
 
+The hosts' check for other mods before an install (`host/core/src/other-mods.ts`) flags every file in
+`/vendor/etc/init`, which the Goggles have none of in stock. The O4 ships three there, so on
+2026-12-23 a RAM install (`tg dev push`) on the unit with its factory vendor image restored was
+refused, listing `android.hardware.configstore@1.1-service.rc`, `init.e3t.rc` and `init.e3t.usb.rc`:
+**seen on hardware**. The contract now names those files (`stock_vendor_init`, names only: openO4
+appends its stanza inside `init.e3t.usb.rc`), and the check skips them for the connected unit's
+detected platform; any other file there, and natartos' `persist_adb.rc`, still blocks. The fix is
+**host-tested only** (`host/core/test/other-mods.test.ts`, `host/core/test/install.test.ts`) until
+the smoke re-test on the unit.
+
 | Item | Status |
 |---|---|
 | O4 Air Unit (`za530`): ADB unlock over `dji_blackbox` (identified by USB product name or beacon, recon probes, staged boot-adb script); SELinux enforce-byte behaviour; the session-domain procedure | the ADB unlock and the in-process domain entry **validated on hardware** (2026-12-23, new structure; the unlock twice), host-tested too (`host/core/test/airadb.test.ts`, `host/core/test/usb.test.ts`, `device/core/link/test/link-domain.test.ts`); the unit matched by USB product name, so the **beacon fallback** was not exercised and stays host-tested only |
+| O4 Air Unit (`za530`): the check for other mods skips the platform's stock `/vendor/etc/init` files (`stock_vendor_init`, by name) | the refusal without it **seen on hardware** (2026-12-23, factory vendor image: the three stock files listed); the fix **host-tested only** (`host/core/test/other-mods.test.ts`, `host/core/test/install.test.ts`) until the smoke re-test |
 | O4 Air Unit (`za530`): hosts refuse a persistent install, boot start, rollback and uninstall (`persistent_install: false`); a RAM install goes on | **validated on hardware** (2026-12-23: each refusal, and the USB-mode refusal, left the unit unchanged; the RAM install went on); host-tested (`host/core/test/backend.test.ts`, `host/cli/test/mod-download.test.ts`) |
 | O4 Air Unit (`za530`): core.link runs commit (a RAM install's too), settle, revert, rollback and uninstall in its own domain (`su`, over ADB only; `install_domain: "server"`); `tgd` falls back to `/system/bin/mount -o remount` when the syscall is refused (`remount_command`) | the **RAM commit** in `su`, its one-time `/vendor/tinkerglass` mount point and the stock-`mount` fallback (the bare syscall refused): **validated on hardware** (2026-12-23). The persistent writers (commit proper, settle, revert, rollback, uninstall) are refused host-side on this platform, so they stay **host-tested only** (`device/core/link/test/link-domain.test.ts`) and their fallback build-checked |
 | O4 Air Unit (`za530`): core.link entering `dji_services` itself (`/proc/self/attr/exec`) for its server and every `tgd` command but the `/vendor` writers (the connect check pacing its domain probes after the enforce flip); the headless session and its reload by start time; `tgd` service supervision | **validated on hardware** (2026-12-23, charger boot): the in-process entry, headless health, reload by start time, a killed service restarted after the 1000 ms backoff, and a power cycle returning the stock USB composition; host-tested (`device/core/link/test/link-domain.test.ts`, `device/runtime/tgd/test/tgd-headless.test.ts`, `host/core/test/backend.test.ts`). A **normal (battery) boot** was not exercised |

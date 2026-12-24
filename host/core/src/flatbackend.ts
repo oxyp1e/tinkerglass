@@ -102,7 +102,7 @@ export const flatBackend = (fw: FirmwareInfo): Backend => {
       const plan = await makePlan(bundle, selection, fw.version, fw.platform);
       if (opts.target === "ram") throw new Error("a RAM install is not supported on this firmware: it installs flat into /vendor");
       await opts.preflight?.();
-      await assertNoOtherMods(dev(c));
+      await assertNoOtherMods(dev(c), fw.platform);
       refuseKilled(await c.status());   // the start after the install would be refused
       return withService(opts, "installing", async (run) => {
         opts.step?.("prepare");

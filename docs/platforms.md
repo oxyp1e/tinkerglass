@@ -19,6 +19,7 @@ with `tg dev build --platform=za530` and is not part of a release. Pairing goggl
 | Try until restart | Available | Unavailable | Available (RAM sessions) |
 | Start at power-on | Optional | Optional, off after installation | Unavailable (hosts refuse it) |
 | tinkerglass USB mode | Available | Unavailable | Unavailable (not validated; hosts refuse it) |
+| Stock `/vendor/etc/init` files | None | None | Three (contract `stock_vendor_init`); the check for other mods skips them by name |
 
 ## Porting a mod
 

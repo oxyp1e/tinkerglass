@@ -938,7 +938,7 @@ readingOptions(program.command("doctor").description("read-only check of this ma
           if (s) add("directories", !s.tree, s.tree ?? "all present, modes and labels as in the contract");
         }
         if (t) add("stock UI service", t.stock_ui === "running" || t.session.running, `init.svc.dji_glasses=${t.stock_ui || "?"}${t.session.running ? " (session running)" : ""}`);
-        await detectOtherMods(g.device()).then((m) => {
+        await detectOtherMods(g.device(), fw.platform).then((m) => {
           const unread = m.unreadable.length ? `; unreadable: ${m.unreadable.join(", ")}` : "";
           if (m.blocking.length > 0) {
             const detail = m.blocking.map((f) => `${f.mod}:${f.path}`).join(", ");

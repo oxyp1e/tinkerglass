@@ -264,7 +264,7 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
     throw new Error("install exceeds RAM size limit");
   for (const w of plan.warnings) log(`warning: ${w}`);
   await opts.preflight?.();
-  await assertNoOtherMods(c.g.device());
+  await assertNoOtherMods(c.g.device(), opts.firmware.platform);
   const before = await c.status();
 
   opts.step?.("prepare");
