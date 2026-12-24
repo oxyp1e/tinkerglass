@@ -30,12 +30,15 @@ Newest first.
   bypass key, session access, the `/vendor` writers' domain and remount program, no tinkerglass USB
   mode, no persistent install); the Goggles 3 and N3
   behaviour is unchanged.
-  The ADB unlock and the SELinux procedure were validated on hardware on the earlier project
-  structure; core.link's own domain entry and the headless session are new here and
-  **host-tested only**, and so are the `/vendor` writers in `su` and the `mount` fallback, fixes
-  found on hardware on the earlier structure (see [docs/safety.md](docs/safety.md)). Sessions run from RAM only: a
-  persistent `/vendor` install and boot start on the air unit are not part of this support: `tg` and
-  the app refuse them, rollback and uninstall there before anything reaches the unit.
+  The new structure was validated on hardware on 2026-12-23 (01.00.0400, build 29696, charger
+  boot): the ADB unlock, core.link's own domain entry (once the connect check paces its probe after
+  the enforce flip), the RAM commit's `/vendor` writers in `su` with their one-time mount point and
+  the `mount` fallback, the headless session and its reload, `tgd` service supervision, the hosts'
+  refusal of every persistent operation and the USB mode, and a power cycle back to stock. Still not
+  validated: a normal (battery) boot, the beacon fallback and the no-address refusal
+  (see [docs/safety.md](docs/safety.md)). Sessions run from RAM only: a persistent `/vendor` install
+  and boot start on the air unit are not part of this support: `tg` and the app refuse them, rollback
+  and uninstall there before anything reaches the unit, and the device build plants no boot trigger.
 - Mods and `tgd` can declare a long-running **service** (`service { run }` in `mod.json`): `tgd`
   starts it after the core processes, gives it the mod's run/data/config paths and stops it with the
   session; the goggles supervise a bounded number (`device.json` `limits.max_services`).

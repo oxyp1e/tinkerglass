@@ -156,30 +156,41 @@ On the DJI O4 Air Unit (`za530`, fw 01.00.0400, build 29696), the earlier projec
 this change ports from was validated on hardware: the ADB unlock over `dji_blackbox` (the same
 frames, probes and script), the SELinux behaviour (the enforce byte at its `selinux_state` address
 changes getenforce, the kernel sets it again), and the session-domain procedure as the host ran it
-(`runcon` into `dji_services`, a flip and retry when refused). Two parts are new in this port and
-**host-tested only**: core.link now enters the domain itself (it writes `/proc/self/attr/exec`
-where the host ran `runcon`, through the shell, or into the installed `tgd` for a start and the USB
-switch, as `runcon` did), and a headless reload is told apart by the session's start time.
-The `/vendor` writers are the exception: `dji_services` may not remount `/vendor` on this unit
-(the root ADB shell's `su` may), and the bare `MS_REMOUNT` syscall is refused even to `su`, so on
-the earlier structure the install commit ran in `su` and remounted through
-`/system/bin/mount -o remount` (one unit, the bench, 2026-12-18). Here core.link runs commit,
-settle, revert, rollback and uninstall in its own `su` domain, over ADB only (`install_domain`),
-including the commit of a RAM install, which remounts `/vendor` once to create its mount point, and
-`tgd` falls back to the stock program where the syscall fails (`remount_command`); the log names
-which of the two remounted. Both are **host-tested only** in this structure, the fallback only
-build-checked.
+(`runcon` into `dji_services`, a flip and retry when refused).
+
+On 2026-12-23 the new structure itself was taken to the bench on the same unit (01.00.0400,
+build 29696, booted from the charger). **Validated on hardware there:** the ADB unlock over
+`dji_blackbox` (twice); core.link's in-process entry into `u:r:dji_services:s0` in place of the
+host's `runcon` — both the server and the `tgd` commands run there, once the connect check waits a
+moment between flipping the enforce byte and the next domain probe (a probe right after the flip is
+still refused; `domain_ready`'s pacing); the RAM commit with its `/vendor` writers in the server's
+own `su` domain, its one-time `/vendor/tinkerglass` mount point, and the stock-`mount` fallback it
+took when the bare syscall was refused (log: `remounted /vendor rw by /system/bin/mount (the
+syscall: Permission denied)`, then `ro by the syscall`); the headless session's health and a reload
+told apart by the session's start time; `tgd` service supervision (a killed service restarted after
+the 1000 ms backoff); the hosts' refusal of a persistent install, boot start, rollback, uninstall
+and the USB mode, each leaving the unit unchanged; and a power cycle returning the unit to the stock
+USB composition. **Still not validated on hardware:** a normal (battery) boot — the bench ran from
+charger mode; the beacon fallback (the unit matched by USB product name, so that path was not
+exercised); the `enforcing` refusal where no `selinux_state` address matches (I8); and everything in
+the persistence change (#249). The `/vendor` writers of a persistent install (commit proper, settle,
+revert, rollback, uninstall) stay host-tested only — the hosts refuse them on this platform — so only
+the RAM commit's remount fallback was exercised on hardware; the rest is build-checked.
+
 Sessions run from RAM only: a persistent `/vendor` install from `dji_services` is not established
 on this unit, and neither it nor boot start is part of this support. The contract says so
 (`persistent_install: false`), and `tg` and the app refuse an install to `/vendor`, boot start,
-rollback and uninstall there before anything reaches the unit.
+rollback and uninstall there before anything reaches the unit. The device side matches: a build for
+this platform (`TG_NO_PERSISTENT_INSTALL`) never plants or keeps the `/cache` boot trigger, so a
+leftover armed flag from earlier state cannot make a RAM start revive boot start (it is ignored, and
+logged once); `tgd` and `boot.c` have no persistence effect here.
 
 | Item | Status |
 |---|---|
-| O4 Air Unit (`za530`): ADB unlock over `dji_blackbox` (identified by USB product name or beacon, recon probes, staged boot-adb script); SELinux enforce-byte behaviour; the `runcon` session-domain procedure | **validated on hardware on the earlier structure**; in this port host-tested (`host/core/test/airadb.test.ts`, `host/core/test/usb.test.ts`), **not re-validated on za530 hardware** |
-| O4 Air Unit (`za530`): hosts refuse a persistent install, boot start, rollback and uninstall (`persistent_install: false`); a RAM install goes on | **host-tested only** (`host/core/test/backend.test.ts`, `host/cli/test/mod-download.test.ts`); **not yet validated** on hardware |
-| O4 Air Unit (`za530`): core.link runs commit (a RAM install's too), settle, revert, rollback and uninstall in its own domain (`su`, over ADB only; `install_domain: "server"`); `tgd` falls back to `/system/bin/mount -o remount` when the syscall is refused (`remount_command`) | core.link's choice **host-tested only** (`device/core/link/test/link-domain.test.ts`); the remount fallback compiles in the za530 build and has no host test (the host build simulates mounts). Both are fixes found on hardware on the earlier structure, where the install commit ran in `su` with that remount; settle, revert, rollback, uninstall and the RAM commit in `su`: **not validated** on hardware |
-| O4 Air Unit (`za530`): core.link entering `dji_services` itself (`/proc/self/attr/exec`) for its server and every `tgd` command but the `/vendor` writers; the headless session and its reload by start time | **host-tested only** (`device/core/link/test/link-domain.test.ts`, `device/runtime/tgd/test/tgd-headless.test.ts`, `host/core/test/backend.test.ts`); **not yet validated** on hardware |
+| O4 Air Unit (`za530`): ADB unlock over `dji_blackbox` (identified by USB product name or beacon, recon probes, staged boot-adb script); SELinux enforce-byte behaviour; the session-domain procedure | the ADB unlock and the in-process domain entry **validated on hardware** (2026-12-23, new structure; the unlock twice), host-tested too (`host/core/test/airadb.test.ts`, `host/core/test/usb.test.ts`, `device/core/link/test/link-domain.test.ts`); the unit matched by USB product name, so the **beacon fallback** was not exercised and stays host-tested only |
+| O4 Air Unit (`za530`): hosts refuse a persistent install, boot start, rollback and uninstall (`persistent_install: false`); a RAM install goes on | **validated on hardware** (2026-12-23: each refusal, and the USB-mode refusal, left the unit unchanged; the RAM install went on); host-tested (`host/core/test/backend.test.ts`, `host/cli/test/mod-download.test.ts`) |
+| O4 Air Unit (`za530`): core.link runs commit (a RAM install's too), settle, revert, rollback and uninstall in its own domain (`su`, over ADB only; `install_domain: "server"`); `tgd` falls back to `/system/bin/mount -o remount` when the syscall is refused (`remount_command`) | the **RAM commit** in `su`, its one-time `/vendor/tinkerglass` mount point and the stock-`mount` fallback (the bare syscall refused): **validated on hardware** (2026-12-23). The persistent writers (commit proper, settle, revert, rollback, uninstall) are refused host-side on this platform, so they stay **host-tested only** (`device/core/link/test/link-domain.test.ts`) and their fallback build-checked |
+| O4 Air Unit (`za530`): core.link entering `dji_services` itself (`/proc/self/attr/exec`) for its server and every `tgd` command but the `/vendor` writers (the connect check pacing its domain probes after the enforce flip); the headless session and its reload by start time; `tgd` service supervision | **validated on hardware** (2026-12-23, charger boot): the in-process entry, headless health, reload by start time, a killed service restarted after the 1000 ms backoff, and a power cycle returning the stock USB composition; host-tested (`device/core/link/test/link-domain.test.ts`, `device/runtime/tgd/test/tgd-headless.test.ts`, `host/core/test/backend.test.ts`). A **normal (battery) boot** was not exercised |
 | tgd install transaction, boot decisions, supervisor, fallback, RAM installs, directory tree | host tests (`device/runtime/tgd/test`, `host/core/test`) |
 | TS planner ↔ C index parser | host test |
 | Schema 3 platform / firmware compatibility gate | host-tested, including rejection before device operations; uses the build's fixed platform target, not device detection; **not yet validated** on hardware |
