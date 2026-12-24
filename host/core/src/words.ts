@@ -14,3 +14,14 @@ export function powerText(fw: Pick<FirmwareInfo, "headless"> | null | undefined,
   const w = deviceWords(fw);
   return `${w.the} ${w.are} ${off ? "switching off" : "rebooting"}`;
 }
+
+/** The install's wait for tgd's health check. tgd's clock starts with the UI it spawns; a headless
+ *  unit spawns none, so there it starts with the session. */
+export function healthWaitText(fw: Pick<FirmwareInfo, "headless"> | null | undefined, seconds: number): string {
+  return `waiting for the health check (${seconds} s after ${fw?.headless ? "the session" : "the UI"} started)…`;
+}
+
+/** The uninstall's last line, from tgd's message: a headless unit has no stock UI to name. */
+export function uninstalledText(fw: Pick<FirmwareInfo, "headless"> | null | undefined, message: string): string {
+  return fw?.headless ? message : `${message}; the stock UI is running`;
+}

@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { tmpDir } from "../../leftovers.ts";
 import { backendOf, requirePart } from "../src/backend.ts";
+import { setBootMode, uninstall } from "../src/install.ts";
 import { device, firmwareInfo } from "../src/contract.ts";
 import type { Bundle } from "../src/bundle.ts";
 import { fromLink } from "../src/tgd.ts";
@@ -154,4 +155,19 @@ test("the Goggles 3 backend never opens the service channel", async () => {
   await g3.uninstall(g, false, o);
   await g3.setBootMode(g, "off", o);
   assert.equal(asked, "uninstall boot");
+});
+
+test("a RAM try's refusal of boot start and the uninstall's last line name the device from the contract", async () => {
+  const ramTry = { via: "adb", status: async () => ({ ram: true }), link: { lost: null } } as unknown as LinkGoggles;
+  await assert.rejects(setBootMode(ramTry, "on"),
+    /^Error: a temporary install is running: end it first \(restart the goggles, or tg dev push --undo\), then turn start at power-on on$/);
+  await assert.rejects(setBootMode(ramTry, "on", undefined, firmwareInfo("01.00.0400", "za530")), /end it first \(restart the unit, or tg dev push --undo\)/);
+  const g = { via: "adb", status: async () => ({ installed: false, session: { running: false } }),
+    link: { lost: null, async uninstall() { return { message: "removed with config and data", uninstalled: { left: 0 } }; } } } as unknown as LinkGoggles;
+  for (const [fw, last] of [[firmwareInfo("01.00.1600", "zv902"), "removed with config and data; the stock UI is running"],
+    [firmwareInfo("01.00.0400", "za530"), "removed with config and data"]] as const) {
+    const lines: string[] = [];
+    await uninstall(g, true, { log: (l) => lines.push(l), firmware: fw });
+    assert.equal(lines.at(-1), last, fw.platform);
+  }
 });

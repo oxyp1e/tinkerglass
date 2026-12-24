@@ -72,7 +72,10 @@ export function backendOf(fw: FirmwareInfo | null | undefined): Backend {
   if (fw?.installLayout === "vendor_flat") return flatBackend(fw);
   if (!fw || (fw.usbMode && !fw.headless && fw.persistentInstall)) return versionedBackend;
   const headless = fw.headless;
-  const b: Backend = { ...versionedBackend, usbMode: fw.usbMode, reload: (g, o) => reloadSession(g, o, startSession, headless) };
+  const b: Backend = {
+    ...versionedBackend, usbMode: fw.usbMode, reload: (g, o) => reloadSession(g, o, startSession, headless),
+    setBootMode: (g, mode, o) => setBootMode(g, mode, o.detail, fw),
+  };
   return fw.persistentInstall ? b : ramOnly(b, fw.platform);
 }
 

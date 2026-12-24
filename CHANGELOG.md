@@ -53,8 +53,10 @@ Newest first.
 - On the O4, `tg reboot`, `tg shutdown`, the app's power box, status card, progress card and
   lost-link messages, and `tgd`'s power, USB and RAM-try lines say "the unit" instead of "the
   goggles" and name no menu, from the contract's `headless` value; so do the persistent install,
-  rollback and uninstall messages, which the O4 does not reach yet. The Goggles 3 and N3 text is
-  unchanged.
+  rollback and uninstall messages, which the O4 does not reach yet. On the O4 the install's health
+  wait counts from the session's start, `tg status` heads its device section "Unit" without a stock
+  UI row (`--json` unchanged), and the uninstall and the boot start refusal during a RAM try name
+  no stock UI or goggles. The Goggles 3 and N3 text is unchanged.
 
 ### Tooling
 

@@ -13,7 +13,7 @@ import type { Bundle } from "./bundle.ts";
 import { failedStarts } from "./bootstart.ts";
 import type { FirmwareInfo } from "./contract.ts";
 import { device } from "./contract.ts";
-import { deviceWords } from "./words.ts";
+import { deviceWords, healthWaitText, uninstalledText } from "./words.ts";
 import { sleep } from "./device.ts";
 import type { LinkGoggles } from "./goggles.ts";
 import { BootMode as LinkBootMode, Code, LinkError, UsbAction, type OnProgress, type UsbState } from "./link.ts";
@@ -331,7 +331,7 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
   }
 
   opts.step?.("health");
-  log(`waiting for the health check (${device.limits.health_check_s} s after the UI started)…`);
+  log(healthWaitText(opts.firmware, device.limits.health_check_s));
   const after = await waitHealthy(c.g, {
     log, timeoutMs: opts.healthTimeoutMs, progress: opts.session, running: opts.running,
     notUi: switched ? oldUi : undefined, dir: plan.dir,
@@ -421,7 +421,7 @@ export async function uninstall(g: LinkGoggles, purge: boolean, o: SessionOpts):
     if (e instanceof LinkError && e.code === Code.NOT_INSTALLED) { log("nothing installed"); return { left: null, status: await c.status().catch(() => null) }; }
     throw e;
   }
-  log(`${r.message}; the stock UI is running`);
+  log(uninstalledText(o.firmware, r.message));
   const left = r.uninstalled?.left ?? null;
   if (left) log(`${left} old version(s) were still in use and stay on /vendor. They no longer run and are never started again; the next install deletes them.`);
   return { left, status: await c.status().catch(() => null) };
@@ -434,11 +434,12 @@ export type BootMode = "on" | "off" | "never";
 export const BOOT_MODES: readonly BootMode[] = ["on", "off", "never"];
 
 /** Set the start at power-on; core.link orders tgd's arm, disarm and safe on|off so that no step
- *  in between opens anything. "never" over the USB link ends the link with the session. */
-export async function setBootMode(g: LinkGoggles, mode: BootMode, detail?: OnProgress): Promise<string> {
+ *  in between opens anything. "never" over the USB link ends the link with the session. `fw`: the
+ *  platform's facts, for the device's name (the Goggles' without). */
+export async function setBootMode(g: LinkGoggles, mode: BootMode, detail?: OnProgress, fw?: FirmwareInfo): Promise<string> {
   // a RAM try hides the installed boot rc: arming waits for the real install to be current again
   if (mode === "on" && (await g.status().catch(() => null))?.ram)
-    throw new Error("a temporary install is running: end it first (restart the goggles, or tg dev push --undo), then turn start at power-on on");
+    throw new Error(`a temporary install is running: end it first (restart ${deviceWords(fw).the}, or tg dev push --undo), then turn start at power-on on`);
   const m = mode === "on" ? LinkBootMode.ON : mode === "off" ? LinkBootMode.OFF : LinkBootMode.NEVER;
   return (await g.link.setBoot(m, detail)).message;
 }
