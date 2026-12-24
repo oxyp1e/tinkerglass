@@ -125,7 +125,8 @@ export function genHeader(platform: string = targetPlatform()): string {
       `#define TG_REMOUNT_COMMAND ${str(own.remount_command)}`, "");
   if (own?.persistent_install === false)
     L.push("/* no persistent install and so no boot start (persistent_install false): tgd runs from RAM only and",
-      " * must never plant or keep a /cache boot trigger, whatever a leftover armed flag says (boot.c, tgd arm) */",
+      " * must never plant or keep a /cache boot trigger, whatever a leftover armed flag says (boot.c); tgd arm",
+      " * refuses and tgd boot starts no session (tgd.c, session.c) */",
       "#define TG_NO_PERSISTENT_INSTALL 1", "");
   L.push(`#define TG_SCREEN_W ${device.screen.w}`);
   L.push(`#define TG_SCREEN_H ${device.screen.h}`);

@@ -17,7 +17,7 @@ with `tg dev build --platform=za530` and is not part of a release. Pairing goggl
 | SELinux during a session | Permissive | Enforcing | Enforcing; the host server and the `tgd` commands work in the `dji_services` domain, the `/vendor` writers (a RAM install's commit included) in the root ADB shell's `su` |
 | Persistent install | Versioned directories under `/vendor/tinkerglass` | Flat vendor files and `/data/tinkerglass/current` | Not yet: RAM sessions only; hosts refuse a persistent install, its rollback and uninstall (contract `persistent_install: false`); it comes separately, with its recovery ladder |
 | Try until restart | Available | Unavailable | Available (RAM sessions) |
-| Start at power-on | Optional | Optional, off after installation | Unavailable (hosts refuse it) |
+| Start at power-on | Optional | Optional, off after installation | Unavailable (hosts and `tgd` refuse it) |
 | tinkerglass USB mode | Available | Unavailable | Unavailable (not validated; hosts refuse it) |
 | Stock `/vendor/etc/init` files | None | None | Three (contract `stock_vendor_init`); the check for other mods skips them by name |
 

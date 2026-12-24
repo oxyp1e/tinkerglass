@@ -623,6 +623,13 @@ static int session(int boot, int detach, int handover) {
     }
     statef(p, sizeof p, TG_FILE_ARMED);
     int armed = tgc_exists(p);
+#ifdef TG_NO_PERSISTENT_INSTALL
+    /* no boot start here: a leftover armed flag never starts a session at power-on either */
+    if (boot) {
+        if (armed) tgc_log('I', "tgd", "boot: boot start is not available here; a leftover armed flag is ignored");
+        return 0;
+    }
+#endif
     if (boot && !armed) {
         boot_trigger_remove();
         return 0;

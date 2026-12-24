@@ -192,6 +192,16 @@ static int cmd_config(int argc, char **argv) {
     return 0;
 }
 
+int tgd_no_boot_start(char *err, size_t n) {
+#ifdef TG_NO_PERSISTENT_INSTALL
+    snprintf(err, n, "boot start is not available on this platform: it has no persistent install, sessions run from RAM only");
+    return -1;
+#else
+    (void)err; (void)n;
+    return 0;
+#endif
+}
+
 int tgd_arm(int on, char *err, size_t n) {
     char p[TGC_PATH_MAX];
     PJ(p, TG_PATH_STATE, TG_FILE_ARMED);
@@ -206,6 +216,8 @@ int tgd_arm(int on, char *err, size_t n) {
         tgc_log('I', "tgd", "boot start disarmed");
         return 0;
     }
+    /* only arming is refused: disarm, safe on|off and never keep working on every platform */
+    if (tgd_no_boot_start(err, n) < 0) return -1;
     if (tgd_is_ram()) { snprintf(err, n, "boot start needs a real install, not a RAM one"); return -1; }
     char rc[TGC_PATH_MAX];
     P(rc, TG_PATH_BOOT_RC);

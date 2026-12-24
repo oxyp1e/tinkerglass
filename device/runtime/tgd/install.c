@@ -557,6 +557,8 @@ int cmd_finalize(const char *expect, const char *id, int arm) {
     if (tgd_current_dir(cur, sizeof cur) < 0) return tgd_fail("cannot read %s: %s", TG_PATH_CURRENT, strerror(errno));
     if (!cur[0]) return tgd_fail("nothing installed");
     if (expect && strcmp(cur, expect)) return tgd_fail("current is %s, not %s: a later install replaced it", cur, expect);
+    char nerr[200];
+    if (expect && arm == 1 && tgd_no_boot_start(nerr, sizeof nerr) < 0) return tgd_fail("%s", nerr);   /* before the receipt changes */
     if (id && !read_receipt(cur, id, NULL)) return tgd_fail("a later install replaced it, or the install ID is missing");
     if (expect && !tgd_session_healthy(cur)) return tgd_fail("no healthy session running %s", cur);
     if (id && save_receipt(id, cur, "") != 0) return tgd_fail("cannot mark the version healthy");

@@ -38,7 +38,8 @@ Newest first.
   validated: a normal (battery) boot, the beacon fallback and the no-address refusal
   (see [docs/safety.md](docs/safety.md)). Sessions run from RAM only: a persistent `/vendor` install
   and boot start on the air unit are not part of this support: `tg` and the app refuse them, rollback
-  and uninstall there before anything reaches the unit, and the device build plants no boot trigger.
+  and uninstall there before anything reaches the unit, and the device build plants no boot trigger,
+  refuses `tgd arm` and starts no session from `tgd boot`.
 - The check for other mods before an install skips the stock `/vendor/etc/init` files of the
   connected platform (contract `stock_vendor_init`, the O4's three; none on the Goggles), so it no
   longer refuses every install on a stock O4. Any other file there still blocks.

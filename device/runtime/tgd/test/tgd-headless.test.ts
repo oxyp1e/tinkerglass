@@ -44,7 +44,54 @@ describe("headless session (za530)", () => {
     assert.doesNotMatch(ctl(r), /dji_glasses/, "stop never starts or stops the stock UI");
   });
 
-  test("a boot honours the platform's bypass key (200), not BACK", async () => {
+  // without a persistent install (persistent_install false) the O4 has no boot start at all
+  const noBootStart = !firmwareInfo(null, "za530").persistentInstall;
+
+  if (noBootStart) test("arming is refused; disarm, the kill switch and a disarming settle still work", async () => {
+    const r = makeRoot();
+    const armed = () => existsSync(join(r.dir, "data/tinkerglass/state/armed"));
+    const c = tgd(r, "commit", stage(r, { link: FAKE_LINK }));
+    assert.equal(c.ok, true, c.error);
+    const a = tgd(r, "arm");
+    assert.equal(a.ok, false);
+    assert.match(String(a.error), /boot start is not available on this platform: it has no persistent install/);
+    assert.equal(armed(), false);
+    writeFileSync(join(r.dir, "data/tinkerglass/state/armed"), "armed\n");   // a leftover from earlier state
+    assert.equal(tgd(r, "start", "--detach").ok, true);
+    await until(() => healthy(r));
+    const receipt = read(r, "data/tinkerglass/state/install_id");
+    const s = tgd(r, "settle", String(c.dir), String(c.install_id), "arm");
+    assert.equal(s.ok, false);
+    assert.match(String(s.error), /boot start is not available on this platform/);
+    assert.equal(read(r, "data/tinkerglass/state/install_id"), receipt, "refused before the receipt changed");
+    assert.equal(tgd(r, "settle", String(c.dir), String(c.install_id), "disarm").ok, true);
+    assert.equal(armed(), false, "the disarming settle removed the leftover flag");
+    writeFileSync(join(r.dir, "data/tinkerglass/state/armed"), "armed\n");
+    assert.equal(tgd(r, "safe", "on").ok, true);
+    assert.equal(tgd(r, "safe", "off").ok, true);
+    assert.equal(tgd(r, "disarm").ok, true);
+    assert.equal(armed(), false);
+    assert.equal(tgd(r, "stop").ok, true);
+    assert.equal(tgd(r, "commit", stage(r, { version: "0.2.0", link: FAKE_LINK }), "--ram").ok, true);
+    assert.match(String(tgd(r, "arm").error), /boot start is not available on this platform/, "the platform's reason, also over a RAM install");
+  });
+
+  if (noBootStart) test("a leftover armed flag starts no session at power-on", async () => {
+    const r = makeRoot();
+    fakeMem(r.dir, { [Number(firmwareInfo(null, "za530").selinuxState![0])]: 0x01000100 });
+    assert.equal(tgd(r, "commit", stage(r, { link: FAKE_LINK })).ok, true);
+    writeFileSync(join(r.dir, "data/tinkerglass/state/armed"), "armed\n");
+    await exited(session(r, "boot"));
+    assert.equal(healthy(r), false, "no session");
+    assert.equal(read(r, "data/tinkerglass/state/last_boot"), "", "the boot never got as far as a verdict");
+    assert.doesNotMatch(read(r, "link.log"), /^start /m, "nothing of the session ran");
+    assert.match(read(r, "data/tinkerglass/log/tinkerglass.log"), /boot: boot start is not available here; a leftover armed flag is ignored/);
+    assert.deepEqual(triggerFiles(r), { tag: "", block: "" });
+  });
+
+  // where boot start exists: the bypass key is the platform's (on this build the header check in
+  // platform-za530.test.ts covers TG_BYPASS_KEY_CODE)
+  if (!noBootStart) test("a boot honours the platform's bypass key (200), not BACK", async () => {
     const r = makeRoot();
     fakeMem(r.dir, { [Number(firmwareInfo(null, "za530").selinuxState![0])]: 0x01000100 });   // enforcing; the boot switch flips it
     installArmed(r);

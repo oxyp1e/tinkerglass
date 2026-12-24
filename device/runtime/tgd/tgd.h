@@ -94,6 +94,9 @@ int selinux_enforcing(void);
 int cmd_commit(const char *stage, int ram, const char *id);
 int cmd_finalize(const char *expect, const char *id, int arm);
 /* arm/disarm boot start; -1 with err */
+/* -1 with why in err where the platform has no boot start at all (TG_NO_PERSISTENT_INSTALL), else 0:
+ * checked before anything that arms changes state */
+int tgd_no_boot_start(char *err, size_t n);
 int tgd_arm(int on, char *err, size_t n);
 int cmd_rollback(const char *from, const char *id, const char *to);
 int cmd_uninstall(int purge);
