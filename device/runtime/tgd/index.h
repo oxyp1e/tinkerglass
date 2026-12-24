@@ -20,8 +20,11 @@
  *   preload <path> <path in the bundle>
  *   layout|data|boot_so <value>        not used here
  *
- * Unknown record types, duplicates, bad paths or missing references make the
- * whole index invalid. SPDX-License-Identifier: AGPL-3.0-or-later */
+ * Duplicates, bad paths, missing references, a known record with other fields or an unknown record
+ * type make the whole index invalid, except that status (idx_peek) skips unknown record types, so
+ * an older version reports what a newer one left: a later version adds information as new records,
+ * never as fields of these. Everything that acts on an index, a rollback to it included, refuses
+ * them. SPDX-License-Identifier: AGPL-3.0-or-later */
 #ifndef INDEX_H
 #define INDEX_H
 
@@ -79,10 +82,12 @@ typedef struct {
 #define IDX_TGD TG_FILE_TGD
 #endif
 
-/* Parse; returns 0 or -1 with a message in err. */
+/* Parse an index this runtime acts on; returns 0 or -1 with a message in err. */
 int idx_load(idx_t *x, const char *path, char *err, int errlen);
-/* idx_load without the SDK check: for reading what an install of any version is (status). */
+/* idx_load without the SDK check: for an install of any version (a rollback target). */
 int idx_read(idx_t *x, const char *path, char *err, int errlen);
+/* idx_read skipping unknown record types: for reporting what is installed (status). */
+int idx_peek(idx_t *x, const char *path, char *err, int errlen);
 void idx_free(idx_t *x);
 const idx_file *idx_find(const idx_t *x, const char *relpath);
 /* The SELinux context for a label key, or NULL */

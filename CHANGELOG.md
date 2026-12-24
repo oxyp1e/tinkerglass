@@ -46,6 +46,8 @@ Newest first.
 - Mods and `tgd` can declare a long-running **service** (`service { run }` in `mod.json`): `tgd`
   starts it after the core processes, gives it the mod's run/data/config paths and stops it with the
   session; the goggles supervise a bounded number (`device.json` `limits.max_services`).
+- `tgd status` skips index records it does not know, so it reports an install a later version
+  wrote; commit, start and a rollback to such an install still refuse them.
 
 ### Tooling
 

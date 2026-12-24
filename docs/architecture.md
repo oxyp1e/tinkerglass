@@ -382,7 +382,11 @@ later version keeps three things compatible:
 - the bundle format: a newer host reads bundles of every version from that one on (`bundle.json`
   only gains fields, and the schema check accepts the older values);
 - state files (`state/`, `config/`, `run/`, the index): they only gain fields or lines, and none
-  changes its meaning, so an older version reads what a newer one left.
+  changes its meaning, so an older version reads what a newer one left. The index gains only new
+  record types, never fields of a known one: `tgd status` (so the host's server) skips a type it
+  does not know, while everything that acts on the index refuses it: commit, a session's start or
+  switch, reload and a rollback to that install (reinstall that version with `tg install` instead).
+  A new record stays out of the install id, which covers the `file` and `service` lines.
 
 An in-place switch restarts the UI and mods, not the session's `tgd`. Its old executable, like
 `tg-usbd` or a mod library still mapped by a child, must stay linked: ext4 refuses to remount
