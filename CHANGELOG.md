@@ -37,10 +37,9 @@ Newest first.
   the enforce flip), the RAM commit's `/vendor` writers in `su` with their one-time mount point and
   the `mount` fallback, the headless session and its reload, `tgd` service supervision, the USB-mode
   refusal, and a power cycle back to stock; on 2026-12-24 a RAM try on a normal (battery) boot,
-  healthy, and `tg reboot` back to stock. The opt-in persistent install and start at power-on (next
-  entry) were not part of that bench and stay **host-tested only**; still not validated either: the
-  beacon fallback and the no-address refusal
-  (see [docs/safety.md](docs/safety.md)).
+  healthy, and `tg reboot` back to stock. Not validated on hardware: the beacon fallback and the
+  no-address refusal (see [docs/safety.md](docs/safety.md)). The O4's `tg boot` and status text names
+  no BACK key, stock menu or `/cache`, and its `tgd` logs a healthy session rather than a UI.
 - **O4 Air Unit: opt-in persistent install and start at power-on** behind a recovery ladder. An
   install never arms it, nor keeps an armed flag from before (`tgd`'s persistent commit disarms
   first); `tg boot on` from the CLI does, on a unit whose permanent `/vendor` init
@@ -50,7 +49,14 @@ Newest first.
   From 3 failed boot starts in a row the next boots run safe mode (core processes, no mod services),
   from 5 boot start pauses; `core.rescue` keeps root ADB up on USB only (no TCP port) in every band.
   The tinkerglass USB mode stays off at boot. The values are `platforms.za530` contract values
-  (`limits`, `boot_trigger`, `boot_stanza`, `boot_stanza_marker`, `rescue`). Validated on one unit on the earlier structure, **host-tested only** in this one
+  (`limits`, `boot_trigger`, `boot_stanza`, `boot_stanza_marker`, `rescue`). Validated on hardware
+  on 2026-12-23 (01.00.0400, build 29696, normal boots, openO4's stanza present): the stanza read
+  from `dji_services` under enforcing, the install disarmed after its settle, an armed boot healthy
+  with the rescue core's root ADB over USB, the ladder (charger boots not counted, safe mode at 3,
+  pause at 5, re-arm, reset on a healthy boot), no TCP ADB listener of ours, `tg boot off`/`never`,
+  uninstall and a stock boot after it; the `/vendor` remount took both the syscall and the `mount`
+  fallback. Not validated: the bind button as a bypass key (`tgd` does not see it held, so it is not
+  offered: contract `bypass_key_read`), a failed install's revert and rollback
   ([docs/safety.md](docs/safety.md)).
 - The boot-attempt counter is a fixed-size record updated in place, so it advances on a full `/data`.
 - The check for other mods before an install skips the stock `/vendor/etc/init` files of the
