@@ -13,6 +13,7 @@ import type { Bundle } from "./bundle.ts";
 import { failedStarts } from "./bootstart.ts";
 import type { FirmwareInfo } from "./contract.ts";
 import { device } from "./contract.ts";
+import { deviceWords } from "./words.ts";
 import { sleep } from "./device.ts";
 import type { LinkGoggles } from "./goggles.ts";
 import { BootMode as LinkBootMode, Code, LinkError, UsbAction, type OnProgress, type UsbState } from "./link.ts";
@@ -39,6 +40,8 @@ export interface SessionOpts {
   reconnect?: Reconnect;
   /** the link in use changed (after `reconnect`) */
   reconnected?: (g: LinkGoggles) => void;
+  /** the platform's facts, for the device's name in the messages (the Goggles' without) */
+  firmware?: FirmwareInfo;
 }
 
 export interface InstallOpts extends SessionOpts {
@@ -287,7 +290,7 @@ export async function install(g0: LinkGoggles, bundle: Bundle, sel: Selection, o
   const stage = await upload(c.g, plan, opts);
 
   opts.step?.("commit");
-  log(ram ? "installing into RAM…" : "installing: writing /vendor (do not switch the goggles off until this step ends)…");
+  log(ram ? "installing into RAM…" : `installing: writing /vendor (do not switch ${deviceWords(opts.firmware).the} off until this step ends)…`);
   const commit = await c.g.link.commit(stage, ram, opts.detail);
   if (!commit.committed) throw new Error(`install failed: ${commit.message}`);
   const { dir, installId, previous } = commit.committed;
@@ -409,7 +412,7 @@ export function bootUnconfirmed(st: TgdStatus | null, arm: boolean): string | nu
 export async function uninstall(g: LinkGoggles, purge: boolean, o: SessionOpts): Promise<{ left: number | null; status: TgdStatus | null }> {
   const { log } = o;
   const c = new Conn(g, o);
-  log(`${purge ? "removing tinkerglass, its settings and data" : "removing tinkerglass (settings and data are kept)"}: this writes /vendor, do not switch the goggles off until it ends…`);
+  log(`${purge ? "removing tinkerglass, its settings and data" : "removing tinkerglass (settings and data are kept)"}: this writes /vendor, do not switch ${deviceWords(o.firmware).the} off until it ends…`);
   if (g.via === "usb" && (await c.status().catch(() => null))?.session.running) await c.stop(log);
   let r;
   try {
