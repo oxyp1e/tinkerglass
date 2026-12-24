@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { firmwareInfo } from "../../../../host/core/src/contract.ts";
 import { FAKE_LINK, fakeMem } from "./hostbuild.ts";
-import { PLATFORM, makeRoot, stage, tgd, read, ctl, until, session, exited, installArmed, withEnv, describe, test } from "./tgd.fixture.ts";
+import { PLATFORM, makeRoot, stage, tgd, read, ctl, until, session, exited, installArmed, withEnv, triggerFiles, triggerPresent, describe, test } from "./tgd.fixture.ts";
 
 const SVC = [
   "#!/bin/sh",
@@ -57,6 +57,26 @@ describe("headless session (za530)", () => {
     assert.equal(tgd(r, "stop").ok, true);
     await exited(b);
     assert.doesNotMatch(ctl(r), /dji_glasses/);
+  });
+
+  test("a leftover armed flag makes a start or reload plant no /cache boot trigger on the O4", async () => {
+    // The O4 never uses the /cache/upgrade_test trigger: without a persistent install there is no
+    // boot start at all; with one (#249) boot start is the /vendor init stanza. Either way a stale
+    // armed flag from earlier state must not make a RAM start plant the Goggles 3 trigger.
+    const r = makeRoot();
+    assert.equal(tgd(r, "commit", stage(r, { services: { demo_svc: SVC } })).ok, true);
+    writeFileSync(join(r.dir, "data/tinkerglass/state/armed"), "armed\n");
+    assert.equal(tgd(r, "start", "--detach").ok, true);
+    await until(() => healthy(r));
+    assert.deepEqual(triggerFiles(r), { tag: "", block: "" }, "start planted nothing in the cache trigger dir");
+    assert.equal(triggerPresent(r), false, "no /cache boot trigger is present");
+    if (!firmwareInfo(null, "za530").persistentInstall)   // no boot start here: the flag is ignored, once
+      assert.match(read(r, "data/tinkerglass/log/tinkerglass.log"), /a leftover armed flag is ignored/);
+    writeFileSync(join(r.dir, "data/tinkerglass/run/reload.req"), "host\n");
+    await until(() => read(r, "data/tinkerglass/run/demo_svc/started").trim().split("\n").length === 2);
+    await until(() => healthy(r));
+    assert.deepEqual(triggerFiles(r), { tag: "", block: "" }, "reload planted nothing either");
+    assert.equal(tgd(r, "stop").ok, true);
   });
 
   test("a supervised service gets its mod paths and stops with the session", async () => {

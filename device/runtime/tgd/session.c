@@ -736,8 +736,16 @@ static int session(int boot, int detach, int handover) {
     /* Plant before touching the UI: a crash during the start then still retries
      * on the next boot, and a manual start repairs a wiped /cache. A failed
      * plant costs the next boot (stock UI), never this one. */
+#ifdef TG_NO_PERSISTENT_INSTALL
+    /* No boot start on this platform (RAM sessions only): a leftover armed flag from earlier state
+     * must not make a start plant a boot trigger. Log it once and leave the flag for an explicit
+     * disarm; planting is a no-op here anyway (boot.c). */
+    if (armed && !boot)
+        tgc_log('I', "tgd", "%s: boot start is not available here; a leftover armed flag is ignored", mode);
+#else
     if (armed && !boot_trigger_present() && boot_trigger_plant() < 0)
         tgc_log('W', "tgd", "%s: boot trigger not planted; the next boot is the stock UI", mode);
+#endif
 
     char real[PATH_MAX];
     int expected = 0;

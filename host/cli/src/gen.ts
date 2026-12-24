@@ -23,6 +23,7 @@ interface PlatformContract {
   session_access?: string;
   install_domain?: string;
   remount_command?: string;
+  persistent_install?: boolean;
   limits?: Record<string, number>;
   install_flat?: { vendor_prefix: string; loader: string; boot_rc: string; data_current: string };
 }
@@ -122,6 +123,10 @@ export function genHeader(platform: string = targetPlatform()): string {
   if (own?.remount_command)
     L.push("/* the bare remount syscall is refused here (remount_command): tgd falls back to the stock program */",
       `#define TG_REMOUNT_COMMAND ${str(own.remount_command)}`, "");
+  if (own?.persistent_install === false)
+    L.push("/* no persistent install and so no boot start (persistent_install false): tgd runs from RAM only and",
+      " * must never plant or keep a /cache boot trigger, whatever a leftover armed flag says (boot.c, tgd arm) */",
+      "#define TG_NO_PERSISTENT_INSTALL 1", "");
   L.push(`#define TG_SCREEN_W ${device.screen.w}`);
   L.push(`#define TG_SCREEN_H ${device.screen.h}`);
   L.push("");
