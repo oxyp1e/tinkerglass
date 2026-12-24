@@ -54,6 +54,7 @@ test("a host asks for the rollback part before it asks the goggles to roll back"
 test("the firmware picks the backend; unknown firmware gets the versioned one", () => {
   const g3 = backendOf(firmwareInfo("01.00.1600", "zv902")), n3 = backendOf(firmwareInfo("01.00.0900", "zv300"));
   assert.notEqual(g3.ram, n3.ram);
+  assert.deepEqual([g3.ownPaths, n3.ownPaths], [["/vendor/tinkerglass", "/data/tinkerglass"], ["/vendor/tg_*", "/data/tinkerglass"]]);
   assert.equal(backendOf(null), g3);
   assert.equal(backendOf(firmwareInfo(null, "zv902")), g3);
   assert.equal(backendOf(firmwareInfo(null, "zv300")).ram, n3.ram, "an unknown N3 firmware is still an N3");
