@@ -87,6 +87,19 @@ describe("core.link --socket, session-domain access (za530)", { timeout: 60_000 
     await exited(p);
   });
 
+  test("the connect check waits out the post-flip window the O4 needs, then serves", async () => {
+    // On the O4 the flip takes effect only a moment later; a probe right after it is still refused.
+    // TG_TEST_SELINUX_SETTLE_MS keeps the domain denied for 300 ms after the byte reads 0, so the
+    // connect check only serves because it paces its retries (serve_socket's domain_ready pace).
+    const r = makeRoot(ARMED);
+    r.env = { ...r.env, TG_TEST_SELINUX_SETTLE_MS: "300" };
+    const { p, link: l } = await serverLink(r);
+    await l.hello(Role.CLI, "tg test", 8000);
+    assert.equal(enforceByte(r.dir), 0, "flipped at connect");
+    await l.close();
+    await exited(p);
+  });
+
   test("firmware whose selinux_state address does not match: refused with enforcing, exit 3", async () => {
     const r = makeRoot(0x12345678);   // no signature matches: nothing to flip
     const s = await startServer(r);

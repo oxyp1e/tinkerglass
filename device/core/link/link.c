@@ -840,8 +840,9 @@ static int serve_socket(const char *name) {
 #if defined(TG_SESSION_DOMAIN_ACCESS)
     /* This platform's session runs in its own domain, not under a system-wide permissive switch:
      * prove the domain is enterable before serving (flipping the enforce byte if a stock boot left
-     * it on), and refuse if it never is. Every tgd command then runs in-domain (changes.c). */
-    if (domain_ready(5, 0, "adb") != 0) {
+     * it on), and refuse if it never is. Every tgd command then runs in-domain (changes.c). A flip
+     * takes effect only after a moment on the O4: probes right after it are still refused. */
+    if (domain_ready(5, 1000, "adb") != 0) {
         lg('E', "adb: cannot enter %s; refusing to serve", TG_INIT_SESSION_DOMAIN);
         printf("enforcing\n");
         fflush(stdout);

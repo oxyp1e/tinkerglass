@@ -52,9 +52,19 @@ static int installed_tgd(char *out, size_t n) {
 #endif
 #ifdef TG_HOST
 /* The shell's domain cannot enter the session's while the kernel enforces; a test denies it until
- * the enforce byte reads 0 (selinux_permissive flipped the fake /dev/mem). */
+ * the enforce byte reads 0 (selinux_permissive flipped the fake /dev/mem). TG_TEST_SELINUX_SETTLE_MS
+ * keeps it denied for that many ms after the byte first reads 0, standing in for the O4, where the
+ * flip takes effect only a moment later and a probe right after it is still refused. */
 static int domain_enter(void) {
-    return (getenv("TG_TEST_SELINUX_DENIED") && selinux_enforcing() != 0) ? -1 : 0;
+    if (getenv("TG_TEST_SELINUX_DENIED") && selinux_enforcing() != 0) return -1;
+    const char *settle = getenv("TG_TEST_SELINUX_SETTLE_MS");
+    if (settle && *settle) {
+        static int64_t cleared_at = 0;
+        int64_t now = tgc_mono_ms();
+        if (!cleared_at) cleared_at = now;
+        if (now - cleared_at < atoll(settle)) return -1;
+    }
+    return 0;
 }
 #else
 static int domain_enter(void) {
