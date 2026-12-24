@@ -473,6 +473,19 @@ int cmd_commit(const char *stage_arg, int ram, const char *forced_id) {
     /* switch between RAM and /vendor only after the stage is known good */
     if ((ram ? enter_ram(err, sizeof err) : leave_ram(err, sizeof err)) < 0) { idx_free(&x); return tgd_fail("%s", err); }
     g_ram = ram;
+#ifdef TG_BOOT_TRIGGER_STANZA
+    /* The stanza runs tgd boot at every boot and the armed flag alone decides, so a flag from
+     * before this install would start it unasked: a persistent commit disarms before it writes,
+     * and only the install's own settle (or tg boot on) arms again. */
+    if (!ram) {
+        char a[TGC_PATH_MAX];
+        PJ(a, TG_PATH_STATE, TG_FILE_ARMED);
+        if (tgc_exists(a)) {
+            if (tgd_arm(0, err, sizeof err) < 0) { idx_free(&x); return tgd_fail("%s", err); }
+            tgc_log('I', "tgd", "commit: boot start off until this install's settle or tg boot on arms it");
+        }
+    }
+#endif
     if (tgd_current_dir(old, sizeof old) < 0) {
         idx_free(&x);
         return tgd_fail("cannot read %s: %s", TG_PATH_CURRENT, strerror(errno));

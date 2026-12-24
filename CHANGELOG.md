@@ -42,7 +42,8 @@ Newest first.
   beacon fallback and the no-address refusal
   (see [docs/safety.md](docs/safety.md)).
 - **O4 Air Unit: opt-in persistent install and start at power-on** behind a recovery ladder. An
-  install never arms it; `tg boot on` from the CLI does, on a unit whose permanent `/vendor` init
+  install never arms it, nor keeps an armed flag from before (`tgd`'s persistent commit disarms
+  first); `tg boot on` from the CLI does, on a unit whose permanent `/vendor` init
   stanza runs `tgd boot` (planted by openO4, not tinkerglass, a prerequisite), and arm and disarm
   only set the flag. `tg`, the app and `tgd` refuse to arm unless that stock file has a line that
   runs the installed `tgd boot`, and tell an unreadable file apart from a missing stanza.

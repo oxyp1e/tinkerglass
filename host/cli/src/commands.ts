@@ -587,9 +587,13 @@ async function installCmd(r: Run<InstallOpts>, target: "vendor" | "ram"): Promis
     : installed.length ? installed : defaultSelection(bundle, fw.platform));
   if (opts.bootStart === true && !fw.bootStart)
     throw new Error(`boot start is not possible on firmware ${fw.version ?? "unknown"}: ${fw.bootStartNote ?? "untested"}`);
-  // reinstalling keeps a boot start the user armed; it is never turned on implicitly
-  const keep = !!cur?.armed && target === "vendor" && opts.bootStart !== false;
+  // reinstalling keeps a boot start the user armed; it is never turned on implicitly. On a stanza
+  // platform (contract boot_stanza) no install keeps it: tgd's persistent commit disarms
+  const neverKept = !!fw.bootStanza;
+  const keep = !!cur?.armed && target === "vendor" && opts.bootStart !== false && !neverKept;
   if (opts.bootStart === false && cur?.armed) out("boot start will be off after this install");
+  else if (neverKept && cur?.armed && target === "vendor")
+    out("boot start will be off after this install: an install here never keeps it (tg boot on arms it again)");
   let live = g;   // the USB switch replaces the ADB connection
   const base = o(out);
   const phase = progress(r);
@@ -615,7 +619,7 @@ async function installCmd(r: Run<InstallOpts>, target: "vendor" | "ram"): Promis
 deviceOptions(bundleOptions(program.command("install").description("install on /vendor (persistent); --bundle=zip, the working tree, or (an installed copy, without a checkout) the bundle it carries")))
   .option("--mods <ids>", "the mods to install (comma-separated)", csv)
   .option("--boot-start", "start at power-on")
-  .option("--no-boot-start", "do not start at power-on (an armed boot start is kept otherwise)")
+  .option("--no-boot-start", "do not start at power-on (an armed boot start is kept otherwise, except on a boot stanza platform such as the O4)")
   .action(act<InstallOpts>((r) => installCmd(r, "vendor")));
 
 modSourceOptions(deviceOptions(bundleOptions(dev.command("push").description("build the working tree (or a pull request's CI bundle: --pr=<n>, needs gh) and install it to RAM (gone after a reboot) — the dev loop"), { repo: true })))

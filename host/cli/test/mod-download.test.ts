@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -574,6 +574,19 @@ test("tg on the O4: a persistent install is an opt-in that never arms boot start
       assert.equal(JSON.parse(r.stdout).error, "unexpected request", args.join(" "));
     }
     assert.notDeepEqual(requests(), [], "the installs went past the reads");
+    // an armed unit: the install says boot start ends (its tgd commit disarms there) and asks for no arm
+    const armedDir = join(dir, "armed");
+    mkdirSync(armedDir);
+    // an installed index without files: its id is the first 8 hex digits of sha256("")
+    writeFileSync(join(armedDir, "index"), `tinkerglass-index ${device.index_format}\nversion 0.1.0\nid e3b0c442\n`);
+    writeFileSync(join(armedDir, "status.json"), JSON.stringify({ ok: true, installed: true, dir: "v0.1.0-e3b0c442", version: "0.1.0", armed: true, mods: [] }));
+    const armedAdb = fakeLinkAdb(armedDir, root, sha256, { product: "za530", build: "10.00.17.07", statusFile: join(armedDir, "status.json"),
+      files: { "/index": join(armedDir, "index") } });
+    const kept = spawnSync(process.execPath, [join(root, "host/cli/src/main.ts"), "install", `--bundle=${bundle}`, "--json"],
+      { cwd: root, env: { ...process.env, ADB: armedAdb, ANDROID_SERIAL: "fake" }, encoding: "utf8" });
+    const lines = kept.stdout.trim().split("\n").map((l) => JSON.parse(l) as { message?: string; error?: string });
+    assert.ok(lines.some((l) => /^boot start will be off after this install: an install here never keeps it/.test(l.message ?? "")), kept.stdout);
+    assert.equal(lines.at(-1)?.error, "unexpected request");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

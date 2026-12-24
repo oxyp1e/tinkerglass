@@ -139,6 +139,37 @@ describe("vendor init stanza boot start (za530)", () => {
     await exited(c);
   });
 
+  test("a persistent commit does not inherit an armed flag; only the install's own settle arms", async () => {
+    const r = makeRoot();
+    installed(r);
+    assert.equal(tgd(r, "arm").ok, true);
+    const c = tgd(r, "commit", stage(r, { version: "0.2.0", link: FAKE_LINK }));
+    assert.equal(c.ok, true, c.error);
+    assert.equal(armedFlag(r), false, "the commit disarmed");
+    await exited(session(r, "boot"));
+    assert.equal(read(r, "link.log"), "", "the next boot runs nothing");
+    assert.equal(tgd(r, "start", "--detach").ok, true);
+    await until(() => / ui 0, healthy, /.test(String((tgd(r, "status").session as { text: unknown }).text)));
+    assert.equal(tgd(r, "settle", String(c.dir), String(c.install_id), "disarm").ok, true);
+    assert.equal(armedFlag(r), false, "settled without boot start: still off");
+    assert.equal(tgd(r, "stop").ok, true);
+    const d = tgd(r, "commit", stage(r, { version: "0.3.0", link: FAKE_LINK }));
+    assert.equal(d.ok, true, d.error);
+    assert.equal(tgd(r, "start", "--detach").ok, true);
+    await until(() => / ui 0, healthy, /.test(String((tgd(r, "status").session as { text: unknown }).text)));
+    assert.equal(tgd(r, "settle", String(d.dir), String(d.install_id), "arm").ok, true);
+    assert.equal(armedFlag(r), true, "an install that asks for boot start arms");
+    assert.equal(tgd(r, "stop").ok, true);
+  });
+
+  test("a RAM commit keeps the armed flag of the install under it", () => {
+    const r = makeRoot();
+    installed(r);
+    assert.equal(tgd(r, "arm").ok, true);
+    assert.equal(tgd(r, "commit", stage(r, { version: "0.2.0", link: FAKE_LINK }), "--ram").ok, true);
+    assert.equal(armedFlag(r), true, "a reboot ends the RAM try and boots the armed install");
+  });
+
   test("a disarmed boot and a kill-switch boot leave the unit stock", async () => {
     const r = makeRoot();
     installed(r);
