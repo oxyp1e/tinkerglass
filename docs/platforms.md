@@ -7,7 +7,7 @@ with `tg dev build --platform=za530` and is not part of a release. Pairing goggl
 
 | Feature | Goggles 3 (`zv902`) | Goggles N3 (`zv300`) | O4 Air Unit (`za530`, experimental) |
 |---|---|---|---|
-| Firmware | `01.00.1600` supported | `01.00.0900` supported | `01.00.0400` supported (experimental; RAM sessions validated on hardware from a charger boot, not yet a battery boot or the beacon fallback, see [safety](safety.md)) |
+| Firmware | `01.00.1600` supported | `01.00.0900` supported | `01.00.0400` supported (experimental; RAM sessions validated on hardware from a charger boot and a battery boot, not yet the beacon fallback, see [safety](safety.md)) |
 | Mod interface | Goggles menu and web app | Goggles menu and web app | Headless services, no goggles menu |
 | Wi-Fi and Bluetooth | Both present | Neither available to mods on the tested unit | Unverified |
 | Display | 1920 × 1080 per eye, up to 100 Hz | Single 1920 × 1080 LCD, up to 60 Hz | No local display |

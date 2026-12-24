@@ -27,7 +27,7 @@ Newest first.
   enabled over `dji_blackbox`: the host identifies the unit by its USB product name, or else by its
   1 Hz DUML beacon, gates on read-only recon probes, and stages and runs an inert `boot-adb.sh`;
   it first checks the path over the same channel and refuses when it already holds a foreign
-  script (another tool's), writing nothing. The
+  script (another tool's), writing nothing (validated on hardware, 2026-12-24). The
   values that differ for the air unit live in `contract/firmware.json` `platforms.za530` (headless,
   bypass key, session access, the `/vendor` writers' domain and remount program, no tinkerglass USB
   mode, no persistent install); the Goggles 3 and N3
@@ -36,8 +36,9 @@ Newest first.
   boot): the ADB unlock, core.link's own domain entry (once the connect check paces its probe after
   the enforce flip), the RAM commit's `/vendor` writers in `su` with their one-time mount point and
   the `mount` fallback, the headless session and its reload, `tgd` service supervision, the hosts'
-  refusal of every persistent operation and the USB mode, and a power cycle back to stock. Still not
-  validated: a normal (battery) boot, the beacon fallback and the no-address refusal
+  refusal of every persistent operation and the USB mode, and a power cycle back to stock; on
+  2026-12-24 a RAM try on a normal (battery) boot, healthy, and `tg reboot` back to stock. Still not
+  validated: the beacon fallback and the no-address refusal
   (see [docs/safety.md](docs/safety.md)). Sessions run from RAM only: a persistent `/vendor` install
   and boot start on the air unit are not part of this support: `tg` and the app refuse them, rollback
   and uninstall there before anything reaches the unit, and the device build plants no boot trigger,
