@@ -55,9 +55,10 @@ Newest first.
   with the rescue core's root ADB over USB, the ladder (charger boots not counted, safe mode at 3,
   pause at 5, re-arm, reset on a healthy boot), no TCP ADB listener of ours, `tg boot off`/`never`,
   uninstall and a stock boot after it; the `/vendor` remount took both the syscall and the `mount`
-  fallback. Not validated: the bind button as a bypass key (`tgd` does not see it held, so it is not
-  offered: contract `bypass_key_read`), a failed install's revert and rollback
-  ([docs/safety.md](docs/safety.md)).
+  fallback. The bind button skips one boot when tapped from about 10 to 20 s after power-on
+  (`tgd boot` reads its events, not its held state, under enforcing; contract `bypass_key_tap`
+  words it in `tg boot on` and the app), validated on hardware on 2026-12-24 (one trial). Not
+  validated: a failed install's revert and rollback ([docs/safety.md](docs/safety.md)).
 - The boot-attempt counter is a fixed-size record updated in place, so it advances on a full `/data`.
 - The check for other mods before an install skips the stock `/vendor/etc/init` files of the
   connected platform (contract `stock_vendor_init`, the O4's three; none on the Goggles), so it no

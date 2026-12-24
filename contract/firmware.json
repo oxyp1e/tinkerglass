@@ -82,7 +82,7 @@
       "bypass_key_code": 200,
       "$comment_bypass_key_read": "bypass_key_read true (the default): tgd boot reads BIND by its key events during its bypass window (device.json bypass_poll_ms) under enforcing; the held state (EVIOCGKEY) is refused to dji_services on this node, so holding the button through the window is not seen (a release inside it would count by the code, not tried on hardware). Validated on 01.00.0400, build 29696 (2026-12-24, one trial, normal battery boot): BIND tapped repeatedly through boot skipped boot start for that boot, and the next boot started the session (docs/safety.md).",
       "bypass_key_read": true,
-      "$comment_bypass_key_tap": "How hosts word the bypass: label names the key, from_s and to_s bracket when to tap it after power-on. The window opens when tgd boot reaches its key check (on the tested unit, one boot: measured at 13.6 to 16.6 s after power-on); the bracket adds a margin for boot-time spread and is a hint, not a tested edge. Without it hosts word the Goggles' BACK bypass.",
+      "$comment_bypass_key_tap": "How hosts word the bypass: label names the key, from_s and to_s bracket when to tap it after power-on. The window opens when tgd boot reaches its key check (on the tested unit, one boot: measured at about 12.2 to 15.2 s after power-on); the bracket adds a margin for boot-time spread and is a hint, not a tested edge. Without it hosts word the Goggles' BACK bypass.",
       "bypass_key_tap": { "label": "BIND", "from_s": 10, "to_s": 20 },
       "$comment_usb_mode": "usb_mode false: the tinkerglass USB mode (link interfaces, streams) is not validated on this unit, so hosts refuse it.",
       "usb_mode": false,
