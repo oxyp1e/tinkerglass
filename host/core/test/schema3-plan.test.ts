@@ -5,6 +5,8 @@ import { authorNames, isAlpha, isExperimental, modMaturity, supportsFirmware, va
 import { defaultSelection, makePlan, resolveSelection } from "../src/plan.ts";
 import { device, firmwareInfo } from "../src/contract.ts";
 import { install } from "../src/install.ts";
+import { readInstalledModsFrom } from "../src/mod/installed.ts";
+import type { TgdStatus } from "../src/tgd.ts";
 
 const mod = (id: string, extra: Record<string, unknown> = {}): BundleMod => ({
   manifest: validateManifest({
@@ -207,4 +209,16 @@ test("changing which staged program a service runs changes the install id", asyn
   const plain = await makePlan(serviceBundle([]), { mods: [], bootStart: false }, "01.00.1600");
   assert.match(plain.index, /^id [0-9a-f]{8}$/m);
   assert.doesNotMatch(plain.index, /^service /m);
+});
+
+test("the host reads back an installed index that has service lines", async () => {
+  const plan = await makePlan(serviceBundle([serviceCore("tinkerglass_example")]), { mods: [], bootStart: false }, "01.00.1600");
+  assert.match(plan.index, /^service /m);
+  const mods = plan.mods.map((m) => ({ id: m.manifest.id, version: m.manifest.version, kind: "core" as const }));
+  const status = { ok: true, installed: true, dir: plan.dir, version: plan.version, mods } as unknown as TgdStatus;
+  const installed = await readInstalledModsFrom(async () => status, async (path) => {
+    assert.equal(path, `${device.paths.vendor_root}/${plan.dir}/${device.files.index}`);
+    return plan.index;
+  });
+  assert.equal(installed?.dir, plan.dir);
 });
