@@ -714,6 +714,8 @@ static int session(int boot, int detach, int handover) {
             return 0;
         }
 
+        /* before the SELinux switch below: a bypassed boot stays fully stock, which is
+         * also why the key is read under enforcing, by its events (plat.c) */
         if (plat_key_bypass(TG_BYPASS_KEY_CODE, BYPASS_POLL_MS)) {
 #if TG_BYPASS_KEY_CODE == TG_KEY_BACK_CODE
             tgc_log('I', "tgd", "boot: bypass key used, stock UI");

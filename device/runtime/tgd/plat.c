@@ -162,9 +162,11 @@ static int test_bit(int bit, const unsigned long *a) {
 /* The bypass key during a window. EVIOCGKEY reads the held state, but under
  * enforcing dji_services may only use EVIOCGVERSION/EVIOCGNAME on these nodes
  * (labeled `device`, an ioctl allowlist), and they have no autorepeat (EV=3).
- * So any event of the key during the window counts too: a tap, or the release
- * of a key that was held since power-on. EVIOCGKEY is tried once per device,
- * so a denial is logged once, not on every poll. */
+ * The O4 refuses the state ioctls on its BIND node the same way (01.00.0400),
+ * so there the window's events are what counts. Any event of the key during
+ * the window counts: a tap, or the release of a key held since power-on.
+ * EVIOCGKEY is tried once per device, so a denial is logged once, not on
+ * every poll. */
 int plat_key_bypass(int code, long window_ms) {
     enum { MAXDEV = 16 };
     int fds[MAXDEV], state_ok[MAXDEV], n = 0, hit = 0;
