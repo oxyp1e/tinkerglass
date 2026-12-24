@@ -59,6 +59,26 @@ Newest first.
   UI row (`--json` unchanged), and the uninstall and the boot start refusal during a RAM try name
   no stock UI or goggles. The Goggles 3 and N3 text is unchanged.
 
+### SDK 1.9.0
+
+- The RC Motion 3 drives every app built on `tg_ui`: Back, joystick, wheel and trigger. Its input
+  is read once the controller's `wheel_keys` device exists and grabbed while such an app is open,
+  so DJI's UI does not get it (under SELinux enforcing the grab is refused and `core.display`
+  filters it from DJI's UI instead, untested). An app that reads the controller itself turns
+  this off with `tg_ui_motion(ui, 0)`.
+- `tg_ui_pointer` and `tg_ui_hit` in [tg_ui.h](device/lib/ui/tg_ui.h): the pointer as
+  `TG_UI_POINT` and `TG_UI_CLICK` with the `tg_ui_pane` target under it.
+
+### core.settings 1.9.0
+
+- Point at a category or row with the RC Motion 3 and click it with the trigger. A click on a
+  slider's bar sets that value; a click beside the console closes it.
+
+### core.display 1.2.0
+
+- The RC Motion 3's joystick pushed left on the home screen opens the console, like the goggles'.
+- Behind a popup or a hidden GUI, the RC Motion 3's buttons and trigger are kept from DJI's UI.
+
 ### Tooling
 
 - `tg dev build` leaves out a mod whose `platforms` do not list the target, so a full
@@ -175,6 +195,20 @@ Newest first.
 - `tg_ui_open`, `tg_ui_open_popup` and `tg_ui_open_popup_at` load the shared palette when they open,
   so the OSD of the analog and Doom mods follows the theme, not only the console.
 
+### SDK 1.8.0
+
+- `tg_ui_open_popup_drawn` in [tg_ui.h](device/lib/ui/tg_ui.h): opens a popup with a first frame the
+  app draws, so it comes up with its content instead of an empty card. `tg_ui_open_popup` is unchanged.
+- `tg_ui_hide`: takes the popup off the screen before `tg_ui_close`, for an app that writes files when it closes.
+- `tg_popup_write_areas` in [tg_popup.h](device/sdk/tg_popup.h): publishes a card whose writer knows what can differ.
+- `tg_ui_pane` draws, and a popup publishes, only the parts that changed, with the same pixels. An app
+  that takes `tg_ui_pixels` still gets whole panes and frames.
+- A popup's frames are in RAM (`/tmp`) and no longer on the flash, where a write could stall for 0.3 s.
+- Fixed in `tg_ui`, for a mod once it is built with this SDK: a popup could come up full screen after a
+  second, or not at all, when core.display checked its lock file while the app was taking it. Popups also
+  draw with less CPU, are gone as soon as they are closed (before the buttons are given back), and give
+  all buttons back at once: a press right after closing reaches DJI's UI and the mods.
+
 ### SDK 1.7.0
 
 - `TG_ITEM_METER` in [tg_ui.h](device/lib/ui/tg_ui.h): a read-only reading tile (icon, label, value,
@@ -252,6 +286,26 @@ Newest first.
 
 - The battery is found in DJI's log also when other lines fill its last 64 KiB, and a report still
   being written is skipped.
+
+### core.display 1.1.2
+
+- A popup slides in faster (160 ms) and smoothly, 60 pictures per second instead of about 15, and a busy UI makes the slide longer instead of making it jump.
+- The console key works again right after the console was opened with the joystick held to the left; the
+  next press was ignored before.
+- The console, popups and DJI's own UI no longer vanish over an app's picture (analog, PC Display with the UI
+  over it) once PC Display has run: the UI's layer was asked onto the place another layer had taken meanwhile,
+  and the display dropped it. The place is looked up now, and again while the picture shows.
+- The console key and a new popup frame wake the worker instead of waiting for its next look (up to 20 ms).
+- While a popup shows, DJI's views that its opaque pixels hide completely are not painted: the status
+  icons and notices under the console cost up to 100 ms per repaint.
+
+### core.menu 1.1.2
+
+- A launch request is picked up at once (up to 100 ms before).
+
+### core.settings 1.8.1
+
+- Opens with its content instead of an empty card, and redraws with less CPU.
 
 ### core.settings 1.8.0
 
