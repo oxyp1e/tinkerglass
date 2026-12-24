@@ -41,7 +41,8 @@ describe("headless session (za530)", () => {
     assert.match(read(r, "link.log"), /^start pid=\d+ dir=/m, "the link runs");
     const settle = tgd(r, "settle", String(c.dir), String(c.install_id), "disarm");
     assert.equal(settle.ok, true, `a headless session (ui=0) is healthy for settle: ${settle.error}`);
-    assert.equal(tgd(r, "stop").ok, true);
+    const stop = tgd(r, "stop");
+    assert.deepEqual([stop.ok, stop.line], [true, "stopped"], "no stock UI to come back");
     assert.doesNotMatch(ctl(r), /dji_glasses/, "stop never starts or stops the stock UI");
   });
 

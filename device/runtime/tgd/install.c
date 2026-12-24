@@ -215,7 +215,11 @@ int cmd_leave_ram(void) {
         tgd_fail("RAM try ended, but the stock UI does not run (init did not start it)");
         return 3;
     }
+#ifdef TG_HEADLESS
+    puts(was ? "RAM try ended: the version on /vendor (if any) is current again" : "no RAM try was running");
+#else
     puts(was ? "RAM try ended: the stock UI is back; the version on /vendor (if any) is current again" : "no RAM try was running");
+#endif
     return 0;
 }
 

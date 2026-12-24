@@ -68,6 +68,9 @@ describe("recovery ladder (za530)", () => {
     assert.match(lastBoot(r), /paused/);
     assert.equal(started(r), false);
     assert.equal(read(r, "link.log"), "", "nothing ran");
+    const log = read(r, "data/tinkerglass/log/tinkerglass.log");
+    assert.match(log, new RegExp(`boot: ${MAX} starts without a healthy session, boot start paused`), "no stock UI on a headless unit");
+    assert.doesNotMatch(log, /\bUI\b/);
   });
 
   test("a failed start below the max is retried, not paused (the platform's max, not the default)", async () => {

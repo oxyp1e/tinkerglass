@@ -360,6 +360,8 @@ describe("boot", () => {
     assert.equal(read(r, "data/tinkerglass/state/attempts").trim(), "2");
     assert.match(read(r, "data/tinkerglass/state/last_boot"), /paused until/);
     assert.equal(triggerPresent(r), false, "the ladder removes the trigger");
+    await exited(session(r, "boot"));
+    assert.match(read(r, "data/tinkerglass/log/tinkerglass.log"), /boot: 2 starts without a healthy UI, boot start paused/);
     const uiStarts = read(r, "ui.log").split("\n").filter((l) => l.startsWith("start")).length;
     await exited(session(r, "boot"));
     assert.match(read(r, "data/tinkerglass/state/last_boot"), /paused/);

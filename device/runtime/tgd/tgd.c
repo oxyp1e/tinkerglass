@@ -306,7 +306,11 @@ static int cmd_stop(void) {
     int was = tgc_session_running(), rc = tgd_stop_to_stock();
     if (rc < 0) return tgd_fail("session did not stop");
     if (rc > 0) { tgd_fail("stopped, but the stock UI does not run (init did not start it)"); return 3; }
+#ifdef TG_HEADLESS
+    return ok(was ? "stopped" : "no session was running");   /* no stock UI to come back */
+#else
     return ok(was ? "stopped; the stock UI is back" : "no session was running");
+#endif
 }
 
 /* ---- power: the session reboots or powers off, a shell may not ----------------------------- */

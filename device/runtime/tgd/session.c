@@ -54,8 +54,13 @@ static long tmo(const char *env, long dflt) {
 
 #ifdef TG_HEADLESS
 #define HEADLESS 1
+/* what a skipped or ended boot leaves, and what a healthy start is, in the log: no stock UI here */
+#define STOCK "stock boot"
+#define HEALTHY_START "a healthy session"
 #else
 #define HEADLESS 0
+#define STOCK "stock UI"
+#define HEALTHY_START "a healthy UI"
 #endif
 
 static volatile sig_atomic_t g_term;
@@ -589,7 +594,7 @@ static int session(int boot, int detach, int handover) {
 
     if (detach && daemonize() < 0) return tgd_fail("cannot detach: %s", strerror(errno));
     int admission = tgd_lock_vendor(LOCK_SH | (boot ? LOCK_NB : 0));
-    if (boot && admission < 0) { tgc_log('W', "tgd", "boot: install lock unavailable, leaving stock UI"); return 0; }
+    if (boot && admission < 0) { tgc_log('W', "tgd", "boot: install lock unavailable, leaving " STOCK); return 0; }
     if (admission < 0) return tgd_fail("cannot lock /vendor for session admission: %s", strerror(errno));
     signal(SIGTERM, on_term);
     signal(SIGINT, on_term);
@@ -617,7 +622,7 @@ static int session(int boot, int detach, int handover) {
     statef(p, sizeof p, TG_FILE_DISABLED);
     int kill_switch = tgc_exists(p);
     if (kill_switch) {
-        tgc_log('I', "tgd", "%s: kill switch on, stock UI", mode);
+        tgc_log('I', "tgd", "%s: kill switch on, " STOCK, mode);
         if (boot && boot_trigger_remove() < 0)
             tgc_log('W', "tgd", "could not remove the boot trigger");
         if (!detach && !boot) return tgd_fail("kill switch is on (tgd safe off)");
@@ -645,7 +650,7 @@ static int session(int boot, int detach, int handover) {
         char why[200];
         if (boot_mode_skip(why, sizeof why)) {
             char line[220];
-            tgc_log('I', "tgd", "boot: %s, stock UI", why);
+            tgc_log('I', "tgd", "boot: %s, " STOCK, why);
             snprintf(line, sizeof line, "skipped: %s", why);
             set_last_boot(line);
             boot_trigger_ensure();     /* this boot is not ours, the next may be */
@@ -660,14 +665,14 @@ static int session(int boot, int detach, int handover) {
     }
     if (boot && !x.rc[0]) {
         idx_free(&x);
-        tgc_log('I', "tgd", "boot: current version has no boot rc, leaving stock UI");
+        tgc_log('I', "tgd", "boot: current version has no boot rc, leaving " STOCK);
         if (!tgd_is_ram() && tgd_arm(0, err, sizeof err) < 0) tgc_log('W', "tgd", "boot: %s", err);
         return 0;
     }
     /* the same tree every time: create what is missing, fix modes and labels */
     int tr = tgd_tree_ensure(&x, err, sizeof err);
     if (tr < 0) {
-        tgc_log('E', "tgd", "%s: %s, stock UI", mode, err);
+        tgc_log('E', "tgd", "%s: %s, " STOCK, mode, err);
         idx_free(&x);
         return boot ? 0 : tgd_fail("%s", err);
     }
@@ -701,7 +706,7 @@ static int session(int boot, int detach, int handover) {
         if (tgc_read(p, b_inst, sizeof b_inst) <= 0) b_inst[0] = 0;
         b_inst[strcspn(b_inst, "\n")] = 0;
         if (strcmp(b_now, b_inst)) {
-            tgc_log('W', "tgd", "boot: firmware build changed since install (%s -> %s), stock UI", b_inst, b_now);
+            tgc_log('W', "tgd", "boot: firmware build changed since install (%s -> %s), " STOCK, b_inst, b_now);
             set_last_boot("skipped: firmware build changed since install");
             boot_trigger_remove();
             idx_free(&x);
@@ -726,7 +731,7 @@ static int session(int boot, int detach, int handover) {
         statef(p, sizeof p, TG_FILE_ATTEMPTS);
         long attempts = tgc_read_long(p, TG_LIMIT_BOOT_ATTEMPTS_MAX);   /* unreadable = paused */
         if (attempts < 0 || attempts >= TG_LIMIT_BOOT_ATTEMPTS_MAX) {
-            tgc_log('W', "tgd", "boot: %ld starts without a healthy UI, boot start paused", attempts);
+            tgc_log('W', "tgd", "boot: %ld starts without " HEALTHY_START ", boot start paused", attempts);
             set_last_boot("paused: earlier starts never became healthy");
             boot_trigger_remove();
             idx_free(&x);
@@ -740,7 +745,7 @@ static int session(int boot, int detach, int handover) {
         }
         boot_attempts = attempts;
         if (tgc_write_long_fixed(p, attempts + 1) < 0) {
-            tgc_log('E', "tgd", "boot: cannot count the attempt, stock UI");
+            tgc_log('E', "tgd", "boot: cannot count the attempt, " STOCK);
             idx_free(&x);
             close(lock);
             return 0;
@@ -778,7 +783,7 @@ static int session(int boot, int detach, int handover) {
     if (boot && selinux_permissive("tgd", "boot") < 0) {
         /* counts as a failed start: a switch that cannot succeed fails on every boot, and the
          * ladder pauses boot start after that like after any other failed start */
-        tgc_log('W', "tgd", "boot: SELinux switch failed, stock UI");
+        tgc_log('W', "tgd", "boot: SELinux switch failed, " STOCK);
         set_last_boot("skipped: SELinux switch failed");
         free(preload);
         close(lock);
@@ -818,7 +823,7 @@ static int session(int boot, int detach, int handover) {
     int64_t window_start = tgc_mono_ms(), started;
     int crashes = 0, healthy = 0, early = 0, rc = 0;
     after_t after = {0};          /* apps for the UI a reload brings up, once it runs */
-    /* boot: the attempt stays open until the first healthy UI or a host's stop or update. A
+    /* boot: the attempt stays open until the first healthy start or a host's stop or update. A
      * failure after that falls back to stock but does not count: a panic, a hang or a power cut
      * then no longer pauses boot start, but each boot runs long enough to turn tinkerglass off. */
     int attempt = boot;
